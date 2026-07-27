@@ -72,6 +72,15 @@ export function RealtyTab() {
     { key: 'garage', header: 'Гараж', align: 'right', sortVal: (c) => c.garageSlots, render: (c) => `${c.garageSlots} мест` },
     { key: 'storage', header: 'Склад', align: 'right', sortVal: (c) => c.storageKg, render: (c) => `${nf(c.storageKg)} кг` },
     { key: 'ppl', header: 'Подселение', align: 'right', sortVal: (c) => c.maxPpl, render: (c) => `${c.maxPpl}` },
+    {
+      // Семью можно создать только в доме (в данных признака нет — правило игры).
+      key: 'family',
+      header: 'Семья',
+      align: 'right',
+      sortVal: (c) => (c.type === 'house' ? 1 : 0),
+      render: (c) =>
+        c.type === 'house' ? <Badge tone="green">👪 можно</Badge> : <span className="text-muted">нельзя</span>,
+    },
   ];
 
   return (
@@ -82,7 +91,8 @@ export function RealtyTab() {
         премиум-валюты за владение; «без роялти» — платишь только раз. <b className="text-txt">$/день</b> —
         содержание. <b className="text-txt">Окупаемости тут нет</b>: оплата за день у всех ~0.25% цены, то
         есть одинаковая для любого дома — сравнивай по роялти и по тому, что объект даёт (гараж, склад,
-        подселение).
+        подселение). <b className="text-txt">👪 Семья</b> — создать можно только в <b className="text-txt">доме</b>
+        (в квартире нельзя).
       </Card>
 
       <div className="flex flex-wrap items-center gap-2">

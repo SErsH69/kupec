@@ -107,6 +107,13 @@ function RealtyCard({ c }: { c: RealtyConfig }) {
         <Spec label="Гараж" value={`${c.garageSlots} мест`} />
         <Spec label="Склад" value={`${nf(c.storageKg)} кг`} />
         <Spec label="Подселение" value={`${c.maxPpl}`} />
+        {/* Семью можно создать только в доме (правило игры, признака в данных нет). */}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.specLabel}>👪 Семья</Text>
+          <Text style={[styles.specValue, { color: c.type === 'house' ? theme.green : theme.muted }]}>
+            {c.type === 'house' ? 'можно' : 'нельзя'}
+          </Text>
+        </View>
       </View>
     </View>
   );
