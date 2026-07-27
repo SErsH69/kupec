@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestUnitCost, computeRecipes, itemIndex, recipeIndex } from './craft';
+import { bestUnitCost, computeRecipes, craftTree, itemIndex, recipeIndex } from './craft';
 import { RECIPES, type Recipe } from './data/index';
 import type { MarketRow } from './types';
 
@@ -96,6 +96,50 @@ describe('bestUnitCost', () => {
     const res = bestUnitCost('X', idx, rbo, {}, new Set());
     expect(res.cost).toBeNull();
     expect(res.craft).toBeNull();
+  });
+});
+
+describe('craftTree (make-vs-buy)', () => {
+  const build = (recipes: Recipe[], rows: MarketRow[]) => ({
+    idx: itemIndex(rows),
+    rbo: recipeIndex(recipes),
+  });
+
+  it('строит дерево, craft совпадает с bestUnitCost, выбирает дешевле', () => {
+    const recipes = [
+      recipe({ out: 'A', ing: [['B', 2]] }),
+      recipe({ out: 'B', qmin: 2, qmax: 2, ing: [['Raw', 3]] }),
+    ];
+    // рынок: A=100 (крафт 30 дешевле), Raw=10, B не на рынке
+    const { idx, rbo } = build(recipes, [item(1, 'Raw', 10), item(2, 'A', 100)]);
+    const t = craftTree('A', idx, rbo);
+    expect(t.craft).toBe(30); // как bestUnitCost
+    expect(t.market).toBe(100);
+    expect(t.best).toBe(30);
+    expect(t.via).toBe('craft'); // крафтить дешевле
+    expect(t.children).toHaveLength(1);
+    const b = t.children[0]!;
+    expect(b.name).toBe('B');
+    expect(b.need).toBe(2);
+    expect(b.craft).toBe(15);
+    expect(b.children[0]!.name).toBe('Raw');
+    expect(b.children[0]!.via).toBe('market'); // Raw только с рынка
+  });
+
+  it('via=market, когда купить дешевле крафта', () => {
+    const recipes = [recipe({ out: 'A', ing: [['Raw', 1]] })];
+    const { idx, rbo } = build(recipes, [item(1, 'Raw', 100), item(2, 'A', 5)]);
+    const t = craftTree('A', idx, rbo);
+    expect(t.via).toBe('market');
+    expect(t.best).toBe(5);
+  });
+
+  it('цикл рецептов не зависает', () => {
+    const recipes = [recipe({ out: 'X', ing: [['Y', 1]] }), recipe({ out: 'Y', ing: [['X', 1]] })];
+    const { idx, rbo } = build(recipes, []);
+    const t = craftTree('X', idx, rbo);
+    expect(t.best).toBeNull();
+    expect(t.via).toBe('none');
   });
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { computeRecipes, money, type CraftResult } from '@kupec/core';
+import { buildCraftTree, computeRecipes, money, type CraftNode, type CraftResult } from '@kupec/core';
 import { useStore } from '../../lib/store';
 import { Badge, Card, DataTable, type Column } from '../ui';
 
@@ -118,7 +118,7 @@ export function CraftTab() {
           defaultSort={{ key: 'perHour', dir: -1 }}
           rowKey={(r) => r.out}
           empty="Импортируй раздел «Предметы» — появятся расчёты крафта."
-          renderExpanded={(r) => <IngredientBreakdown recipe={r} />}
+          renderExpanded={(r) => <CraftBreakdown recipe={r} items={items} />}
         />
       </Card>
     </div>
@@ -163,41 +163,70 @@ function PickCard({ n, r }: { n: number; r: CraftResult }) {
   );
 }
 
-function IngredientBreakdown({ recipe }: { recipe: CraftResult }) {
+/** Дерево «крафтить или купить»: по каждой позиции — где взять дешевле, рекурсивно. */
+function CraftBreakdown({ recipe, items }: { recipe: CraftResult; items: Parameters<typeof buildCraftTree>[1] }) {
+  const tree = useMemo(() => buildCraftTree(recipe.out, items), [recipe.out, items]);
+  const save = tree.market != null && tree.craft != null ? tree.market - tree.craft : null;
   return (
     <div className="text-xs">
-      <div className="mb-2 text-muted">
-        Ингредиенты на 1 крафт (выход ~{recipe.outQty} шт, шанс с {recipe.chBase}%):
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-muted">Дерево «крафтить или купить» — на каждом узле дешевле:</span>
+        {tree.craft != null && <span className="text-muted">крафт {money(tree.craft)}/шт</span>}
+        {tree.market != null && <span className="text-muted">· рынок {money(tree.market)}/шт</span>}
+        {save != null && save > 0 && (
+          <span className="font-semibold text-green">крафт дешевле на {money(save)}/шт</span>
+        )}
+        {save != null && save <= 0 && <span className="font-semibold text-amber">выгоднее купить</span>}
       </div>
-      <table className="w-full">
-        <tbody>
-          {recipe.ingDetail.map((ing) => (
-            <tr key={ing.n} className="border-b border-line/30">
-              <td className="py-1 pr-2">
-                {ing.n} <span className="text-muted">×{ing.q}</span>
-              </td>
-              <td className="py-1 pr-2">
-                {ing.via === 'craft' && <Badge tone="accent">крафт</Badge>}
-                {ing.via === 'market' && <Badge>рынок</Badge>}
-                {ing.via === 'none' && <Badge tone="amber">нет цены</Badge>}
-              </td>
-              <td className="py-1 pr-2 text-right tabular-nums text-muted">
-                {ing.unit != null ? money(ing.unit) : '—'}/шт
-              </td>
-              <td className="py-1 text-right font-medium tabular-nums">
-                {ing.line != null ? money(ing.line) : '—'}
-              </td>
-            </tr>
-          ))}
-          <tr>
-            <td className="pt-2 text-muted" colSpan={3}>
-              Ингредиенты + {money(recipe.money)} за крафт
-            </td>
-            <td className="pt-2 text-right font-semibold tabular-nums">= {money(recipe.cost)}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div className="flex items-center gap-2 border-b border-line/40 pb-1 text-[10px] uppercase tracking-wide text-muted">
+        <span className="w-3 shrink-0" />
+        <span className="flex-1">Позиция</span>
+        <span className="w-16 text-right">рынок/шт</span>
+        <span className="w-16 text-right">крафт/шт</span>
+        <span className="w-14 text-center">как</span>
+        <span className="w-20 text-right">сумма</span>
+      </div>
+      {tree.children.map((c, i) => (
+        <TreeRow key={c.name + i} node={c} depth={0} />
+      ))}
     </div>
+  );
+}
+
+function TreeRow({ node, depth }: { node: CraftNode; depth: number }) {
+  const [open, setOpen] = useState(depth === 0 && node.via === 'craft');
+  const canExpand = node.craftable && node.children.length > 0;
+  const total = node.best != null ? node.best * node.need : null;
+  return (
+    <>
+      <div className="flex items-center gap-2 border-b border-line/20 py-1">
+        <button
+          onClick={() => canExpand && setOpen((o) => !o)}
+          className={`w-3 shrink-0 text-muted ${canExpand ? 'hover:text-txt' : 'cursor-default opacity-0'}`}
+          style={{ marginLeft: depth * 14 }}
+        >
+          {canExpand ? (open ? '▾' : '▸') : '·'}
+        </button>
+        <span className="flex-1 truncate">
+          {node.name} <span className="text-muted">×{node.need}</span>
+        </span>
+        <span className="w-16 text-right tabular-nums text-muted">
+          {node.market != null ? money(node.market) : '—'}
+        </span>
+        <span className="w-16 text-right tabular-nums text-muted">
+          {node.craft != null ? money(node.craft) : '—'}
+        </span>
+        <span className="flex w-14 justify-center">
+          <Badge tone={node.via === 'craft' ? 'accent' : node.via === 'market' ? 'default' : 'amber'}>
+            {node.via === 'craft' ? 'крафт' : node.via === 'market' ? 'купить' : 'нет'}
+          </Badge>
+        </span>
+        <span className="w-20 text-right font-medium tabular-nums">{total != null ? money(total) : '—'}</span>
+      </div>
+      {open &&
+        canExpand &&
+        node.children.map((c, i) => <TreeRow key={c.name + i} node={c} depth={depth + 1} />)}
+    </>
   );
 }
 

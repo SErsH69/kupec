@@ -100,6 +100,85 @@ export function bestUnitCost(
   return res;
 }
 
+/** Узел дерева крафта: где взять эту позицию дешевле — купить или скрафтить. */
+export interface CraftNode {
+  name: string;
+  /** Сколько единиц нужно родителю (корень = 1). */
+  need: number;
+  /** Рыночная цена за штуку. */
+  market: number | null;
+  /** Себестоимость крафта за штуку (если есть рецепт и все ингредиенты оценимы). */
+  craft: number | null;
+  /** Дешевле из доступного за штуку. */
+  best: number | null;
+  /** Как выгоднее взять. */
+  via: 'market' | 'craft' | 'none';
+  /** Есть ли рецепт (можно раскрыть). */
+  craftable: boolean;
+  /** Ингредиенты рецепта (пусто, если рецепта нет). */
+  children: CraftNode[];
+}
+
+/**
+ * Дерево себестоимости для make-vs-buy: на каждом узле — купить или скрафтить
+ * дешевле. Та же логика, что `bestUnitCost` (cost=min(market,craft), craft из
+ * `best` детей), но с полным деревом. `stack` рвёт циклы рецептов.
+ */
+export function craftTree(
+  name: string,
+  idx: Record<string, MarketRow>,
+  recipeByOut: Record<string, Recipe>,
+  need = 1,
+  stack: Set<string> = new Set(),
+): CraftNode {
+  const key = nameKey(name);
+  const it = idx[key];
+  const market = it && it.avg != null ? it.avg : null;
+  const rc = recipeByOut[key];
+
+  let craft: number | null = null;
+  let children: CraftNode[] = [];
+  if (rc && !stack.has(key)) {
+    stack.add(key);
+    children = rc.ing.map(([n, q]) => craftTree(n, idx, recipeByOut, q, stack));
+    stack.delete(key);
+    let sum = 0;
+    let ok = true;
+    for (const ch of children) {
+      if (ch.best == null) ok = false;
+      else sum += ch.best * ch.need;
+    }
+    if (ok) craft = (sum + rc.money) / ((rc.qmin + rc.qmax) / 2);
+  }
+
+  let best: number | null;
+  let via: CraftNode['via'];
+  if (market != null && craft != null) {
+    best = Math.min(market, craft);
+    via = craft < market ? 'craft' : 'market';
+  } else if (craft != null) {
+    best = craft;
+    via = 'craft';
+  } else if (market != null) {
+    best = market;
+    via = 'market';
+  } else {
+    best = null;
+    via = 'none';
+  }
+
+  return { name, need, market, craft, best, via, craftable: !!rc, children };
+}
+
+/** Удобная обёртка: построить дерево крафта по строкам рынка. */
+export function buildCraftTree(
+  name: string,
+  rows: MarketRow[],
+  recipes: Recipe[] = RECIPES,
+): CraftNode {
+  return craftTree(name, itemIndex(rows), recipeIndex(recipes));
+}
+
 /** Деталь по ингредиенту рецепта. */
 export interface IngredientDetail {
   n: string;
