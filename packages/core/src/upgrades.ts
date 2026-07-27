@@ -16,6 +16,53 @@ export function findRealty(num: number, type: Realty['type'] = 'house'): Realty 
 }
 
 /**
+ * Уникальная конфигурация недвижимости (одна строка на множество одинаковых
+ * объектов) — для сравнения «что дают за деньги». `count` — сколько таких
+ * объектов, `sampleNum` — пример номера (минимальный).
+ *
+ * ⚠️ ВАЖНО: `rentPerDay` — фиксированные ~0.25% гос-цены у почти всех домов,
+ * поэтому «окупаемость» = гос/рента ≈ 400 дней для всех и как сравнение
+ * бесполезна. Реальный различитель — `royaltyCoins` (постоянный расход
+ * премиум-валюты) и что объект даёт (гараж/склад/подселение).
+ */
+export interface RealtyConfig {
+  type: Realty['type'];
+  gosPrice: number;
+  rentPerDay: number;
+  royaltyCoins: number;
+  garageSlots: number;
+  maxPpl: number;
+  storageKg: number;
+  count: number;
+  sampleNum: number;
+}
+
+export function realtyConfigs(realties: Realty[] = REALTIES): RealtyConfig[] {
+  const map = new Map<string, RealtyConfig>();
+  for (const r of realties) {
+    const key = [r.type, r.gosPrice, r.rentPerDay, r.royaltyCoins, r.garageSlots, r.maxPpl, r.storageKg].join('|');
+    const ex = map.get(key);
+    if (ex) {
+      ex.count += 1;
+      if (r.num < ex.sampleNum) ex.sampleNum = r.num;
+    } else {
+      map.set(key, {
+        type: r.type,
+        gosPrice: r.gosPrice,
+        rentPerDay: r.rentPerDay,
+        royaltyCoins: r.royaltyCoins,
+        garageSlots: r.garageSlots,
+        maxPpl: r.maxPpl,
+        storageKg: r.storageKg,
+        count: 1,
+        sampleNum: r.num,
+      });
+    }
+  }
+  return [...map.values()].sort((a, b) => a.gosPrice - b.gosPrice);
+}
+
+/**
  * Шаги улучшения для раздела. Для гаража требования зависят от числа мест
  * в конкретном доме, поэтому нужен `garageSlots`.
  */

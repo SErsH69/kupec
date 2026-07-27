@@ -8,6 +8,7 @@ import { MoversTab } from '../components/tabs/MoversTab';
 import { FarmTab } from '../components/tabs/FarmTab';
 import { RLTab } from '../components/tabs/RLTab';
 import { GovTab } from '../components/tabs/GovTab';
+import { RealtyTab } from '../components/tabs/RealtyTab';
 import { JournalTab } from '../components/tabs/JournalTab';
 import { GoalsTab } from '../components/tabs/GoalsTab';
 import { AccountTab } from '../components/tabs/AccountTab';
@@ -81,6 +82,7 @@ export const TABS: TabDef[] = [
   { key: 'movers', label: 'Движения', icon: '📈', Component: MoversTab, needsData: true },
   { key: 'rlcars', label: 'RL авто', icon: '🏎️', Component: RLTab, needsData: true },
   { key: 'gov', label: 'Гос-цены', icon: '🏛️', Component: GovTab },
+  { key: 'realty', label: 'Недвижимость', icon: '🏠', Component: RealtyTab },
   // Личное — данные пользователя, отделены в меню. Требуют входа (промо для гостей).
   { key: 'goals', label: 'Цели', icon: '🎯', Component: GoalsTab, needsData: true, needsAuth: true, group: 'personal', Promo: GoalsPromo },
   { key: 'journal', label: 'Журнал сделок', icon: '📒', Component: JournalTab, needsAuth: true, group: 'personal', Promo: JournalPromo },

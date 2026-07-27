@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findRealty, maxLevel, mergePlans, upgradePlan, upgradeSteps } from './upgrades';
+import { findRealty, maxLevel, mergePlans, realtyConfigs, upgradePlan, upgradeSteps } from './upgrades';
 import { REALTIES } from './data/index';
 
 describe('каталог недвижимости', () => {
@@ -28,6 +28,24 @@ describe('каталог недвижимости', () => {
     // самый дорогой дом без роялти
     const best = free.sort((a, b) => b.gosPrice - a.gosPrice)[0]!;
     expect(best.gosPrice).toBeGreaterThan(0);
+  });
+});
+
+describe('realtyConfigs', () => {
+  it('схлопывает одинаковые объекты в конфигурации, count суммируется', () => {
+    const cfgs = realtyConfigs();
+    expect(cfgs.length).toBeGreaterThan(10);
+    expect(cfgs.length).toBeLessThan(REALTIES.length);
+    // count суммируется до общего числа объектов
+    expect(cfgs.reduce((s, c) => s + c.count, 0)).toBe(REALTIES.length);
+    // отсортировано по гос-цене по возрастанию
+    for (let i = 1; i < cfgs.length; i++) expect(cfgs[i]!.gosPrice).toBeGreaterThanOrEqual(cfgs[i - 1]!.gosPrice);
+  });
+
+  it('есть конфигурации без роялти и с роялти', () => {
+    const cfgs = realtyConfigs();
+    expect(cfgs.some((c) => c.royaltyCoins === 0)).toBe(true);
+    expect(cfgs.some((c) => c.royaltyCoins > 0)).toBe(true);
   });
 });
 
