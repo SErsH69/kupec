@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { computeFarm, money, nf, type FarmCategory, type FarmRow } from '@kupec/core';
+import { computeFarmRoutes, money, type FarmCategory, type FarmRoute } from '@kupec/core';
 import { useStore } from '../../lib/store';
 import { Badge, Card, DataTable, type Column } from '../ui';
 
@@ -14,28 +14,29 @@ const CATS: { cat: FarmCategory; icon: string }[] = [
   { cat: 'Урожай', icon: '🌾' },
 ];
 
-type SortKey = 'avg' | 'perDay' | 'turnover';
+type SortKey = 'best' | 'avg' | 'perDay' | 'turnover';
 const SORTS: { key: SortKey; label: string }[] = [
-  { key: 'avg', label: 'Цена/шт' },
+  { key: 'best', label: 'Лучшая цена' },
   { key: 'perDay', label: 'Спрос' },
   { key: 'turnover', label: 'Оборот' },
 ];
 
 export function FarmTab() {
   const { items } = useStore();
-  const all = useMemo(() => computeFarm(items), [items]);
+  const all = useMemo(() => computeFarmRoutes(items), [items]);
   const [cat, setCat] = useState<FarmCategory | null>(null);
-  const [sort, setSort] = useState<SortKey>('avg');
+  const [sort, setSort] = useState<SortKey>('best');
 
   // Только занятия, по которым есть сырьё.
   const present = useMemo(() => CATS.filter((c) => all.some((r) => r.farmCat === c.cat)), [all]);
 
+  const valOf = (r: FarmRoute) => (sort === 'best' ? r.bestPrice : Number(r[sort]) || 0);
   const data = useMemo(() => {
     const list = cat ? all.filter((r) => r.farmCat === cat) : all;
-    return [...list].sort((a, b) => (Number(b[sort]) || 0) - (Number(a[sort]) || 0));
+    return [...list].sort((a, b) => valOf(b) - valOf(a));
   }, [all, cat, sort]);
 
-  const columns: Column<FarmRow>[] = [
+  const columns: Column<FarmRoute>[] = [
     {
       key: 'name',
       header: 'Сырьё',
@@ -47,7 +48,35 @@ export function FarmTab() {
         </span>
       ),
     },
-    { key: 'avg', header: 'Цена/шт', align: 'right', sortVal: (r) => r.avg ?? 0, render: (r) => money(r.avg) },
+    { key: 'avg', header: 'Рынок ~', align: 'right', sortVal: (r) => r.avg ?? 0, render: (r) => money(r.avg) },
+    {
+      key: 'npc',
+      header: 'Скупщик',
+      align: 'right',
+      sortVal: (r) => r.npcBuy ?? 0,
+      render: (r) =>
+        r.npcBuy == null ? (
+          <span className="text-muted">—</span>
+        ) : (
+          <span className="cursor-help border-b border-dotted border-muted/40" title={r.npcCat ?? ''}>
+            {money(r.npcBuy)}
+          </span>
+        ),
+    },
+    {
+      key: 'best',
+      header: 'Сдавать →',
+      align: 'right',
+      sortVal: (r) => r.bestPrice,
+      render: (r) => (
+        <span className="flex items-center justify-end gap-2">
+          <Badge tone={r.bestVenue === 'npc' ? 'green' : 'default'}>
+            {r.bestVenue === 'npc' ? '🏛️ скупщику' : 'на рынок'}
+          </Badge>
+          <span className="font-semibold tabular-nums">{money(r.bestPrice)}</span>
+        </span>
+      ),
+    },
     {
       key: 'perDay',
       header: 'Спрос/день',
@@ -55,7 +84,6 @@ export function FarmTab() {
       sortVal: (r) => r.perDay ?? 0,
       render: (r) => (r.perDay != null ? r.perDay.toFixed(0) : '—'),
     },
-    { key: 'sold', header: 'Продано', align: 'right', sortVal: (r) => r.sold ?? 0, render: (r) => nf(r.sold) },
     {
       key: 'turnover',
       header: 'Оборот',
@@ -69,9 +97,11 @@ export function FarmTab() {
     <div className="flex flex-col gap-4">
       <Card className="border-amber/30 bg-amber/5 p-3 text-xs leading-relaxed text-muted">
         Фарм не требует денег — только время. Выбери занятие, которое тебе доступно, и собирай то,
-        что <b className="text-txt">дороже и хорошо продаётся</b>. <b className="text-txt">Скорости
-        добычи</b> (сколько штук в час) в данных нет — она зависит от навыка и снаряжения, поэтому
-        сравнивай по цене и спросу.
+        что <b className="text-txt">дороже и хорошо продаётся</b>. Колонка <b className="text-txt">«Сдавать
+        →»</b> подсказывает, где выгоднее продать штуку — <b className="text-txt">на рынок</b> или{' '}
+        <b className="text-txt">скупщику (НПС)</b>: скупщик берёт мгновенно, без ожидания покупателя.
+        <b className="text-txt"> Скорости добычи</b> (сколько штук в час) в данных нет — она зависит от
+        навыка и снаряжения, поэтому сравнивай по цене и спросу.
       </Card>
 
       <div className="flex flex-wrap items-center gap-2">

@@ -67,6 +67,7 @@ export default function RootLayout() {
               {/* Открываются из «Ещё», в таб-баре не показываются. */}
               <Tabs.Screen name="gov" options={{ title: 'Гос-цены', href: null }} />
               <Tabs.Screen name="rl" options={{ title: 'RL авто', href: null }} />
+              <Tabs.Screen name="farm" options={{ title: 'Что фармить', href: null }} />
             </Tabs>
           </JournalProvider>
         </MarketProvider>
