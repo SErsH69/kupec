@@ -5,24 +5,36 @@ import { money, nf, realtyConfigs, type RealtyConfig } from '@kupec/core';
 import { Badge, Card, DataTable, type Column } from '../ui';
 
 type TypeFilter = 'all' | 'house' | 'apartment';
+type SortKey = 'gos' | 'garage' | 'storage' | 'ppl' | 'royalty';
+
+/** dir: 1 — по возрастанию (дешевле/меньше сначала), -1 — по убыванию (больше сначала). */
+const SORTS: { key: SortKey; field: keyof RealtyConfig; label: string; dir: 1 | -1 }[] = [
+  { key: 'gos', field: 'gosPrice', label: 'Цена', dir: 1 },
+  { key: 'garage', field: 'garageSlots', label: 'Гараж', dir: -1 },
+  { key: 'storage', field: 'storageKg', label: 'Склад', dir: -1 },
+  { key: 'ppl', field: 'maxPpl', label: 'Подселение', dir: -1 },
+  { key: 'royalty', field: 'royaltyCoins', label: 'Роялти', dir: 1 },
+];
 
 export function RealtyTab() {
   const all = useMemo(() => realtyConfigs(), []);
   const [type, setType] = useState<TypeFilter>('all');
   const [noRoyalty, setNoRoyalty] = useState(false);
   const [budget, setBudget] = useState('');
+  const [sort, setSort] = useState<SortKey>('gos');
   const cap = Number(budget) || Infinity;
 
-  const data = useMemo(
-    () =>
-      all.filter(
+  const data = useMemo(() => {
+    const s = SORTS.find((x) => x.key === sort)!;
+    return all
+      .filter(
         (c) =>
           (type === 'all' || c.type === type) &&
           (!noRoyalty || c.royaltyCoins === 0) &&
           c.gosPrice <= cap,
-      ),
-    [all, type, noRoyalty, cap],
-  );
+      )
+      .sort((a, b) => (Number(a[s.field]) - Number(b[s.field])) * s.dir);
+  }, [all, type, noRoyalty, cap, sort]);
 
   const columns: Column<RealtyConfig>[] = [
     {
@@ -103,7 +115,7 @@ export function RealtyTab() {
           Только без роялти
         </button>
 
-        <div className="ml-auto flex items-center rounded-lg border border-line bg-surface pl-2 focus-within:border-accent">
+        <div className="flex items-center rounded-lg border border-line bg-surface pl-2 focus-within:border-accent">
           <span className="text-xs text-muted">бюджет $</span>
           <input
             type="number"
@@ -116,11 +128,29 @@ export function RealtyTab() {
         <span className="text-sm text-muted">{data.length} вариантов</span>
       </div>
 
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-muted">сортировать:</span>
+        <div className="flex rounded-lg bg-bg p-0.5">
+          {SORTS.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => setSort(s.key)}
+              className={`rounded-md px-2.5 py-1 text-xs transition ${
+                sort === s.key ? 'bg-surface-2 font-semibold text-txt shadow-sm' : 'text-muted hover:text-txt'
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <Card>
         <DataTable
+          key={sort}
           columns={columns}
           data={data}
-          defaultSort={{ key: 'gos', dir: 1 }}
+          defaultSort={{ key: sort, dir: SORTS.find((s) => s.key === sort)!.dir }}
           rowKey={(c) => `${c.type}:${c.sampleNum}`}
           empty="Ничего не подходит под фильтр."
         />

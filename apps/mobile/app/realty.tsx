@@ -1,24 +1,33 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { money, nf, realtyConfigs, type RealtyConfig } from '@kupec/core';
 import { theme } from '../lib/theme';
 
 type TypeFilter = 'all' | 'house' | 'apartment';
+type SortKey = 'gos' | 'garage' | 'storage' | 'ppl' | 'royalty';
+
+const SORTS: { key: SortKey; field: keyof RealtyConfig; label: string; dir: 1 | -1 }[] = [
+  { key: 'gos', field: 'gosPrice', label: 'Цена', dir: 1 },
+  { key: 'garage', field: 'garageSlots', label: 'Гараж', dir: -1 },
+  { key: 'storage', field: 'storageKg', label: 'Склад', dir: -1 },
+  { key: 'ppl', field: 'maxPpl', label: 'Подселение', dir: -1 },
+  { key: 'royalty', field: 'royaltyCoins', label: 'Роялти', dir: 1 },
+];
 
 export default function Realty() {
   const all = useMemo(() => realtyConfigs(), []);
   const [type, setType] = useState<TypeFilter>('all');
   const [noRoyalty, setNoRoyalty] = useState(false);
   const [budget, setBudget] = useState('');
+  const [sort, setSort] = useState<SortKey>('gos');
   const cap = Number(budget) || Infinity;
 
-  const data = useMemo(
-    () =>
-      all.filter(
-        (c) => (type === 'all' || c.type === type) && (!noRoyalty || c.royaltyCoins === 0) && c.gosPrice <= cap,
-      ),
-    [all, type, noRoyalty, cap],
-  );
+  const data = useMemo(() => {
+    const s = SORTS.find((x) => x.key === sort)!;
+    return all
+      .filter((c) => (type === 'all' || c.type === type) && (!noRoyalty || c.royaltyCoins === 0) && c.gosPrice <= cap)
+      .sort((a, b) => (Number(a[s.field]) - Number(b[s.field])) * s.dir);
+  }, [all, type, noRoyalty, cap, sort]);
 
   const header = (
     <View style={{ gap: 10, marginBottom: 8 }}>
@@ -46,6 +55,14 @@ export default function Realty() {
           onChangeText={setBudget}
         />
         <Text style={styles.count}>{data.length} вариантов</Text>
+      </View>
+      <View style={styles.sortRow}>
+        <Text style={styles.budgetLabel}>сортировать:</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          {SORTS.map((s) => (
+            <Chip key={s.key} label={s.label} active={sort === s.key} onPress={() => setSort(s.key)} />
+          ))}
+        </ScrollView>
       </View>
     </View>
   );
@@ -123,6 +140,7 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: theme.line, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   chipText: { color: theme.muted, fontSize: 12 },
   budgetRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sortRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   budgetLabel: { color: theme.muted, fontSize: 12 },
   budgetInput: {
     backgroundColor: theme.surface,
