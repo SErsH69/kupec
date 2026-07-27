@@ -112,6 +112,116 @@ export function isOpen(t: Trade): boolean {
   return t.kind === 'craft' ? craftMetrics(t).open : t.sell == null;
 }
 
+/** Реализованная часть сделки (прибыль/выручка/себестоимость по проданному). */
+function realizedOf(t: Trade): { realized: number; revenue: number; cost: number } {
+  if (t.kind === 'craft') {
+    const m = craftMetrics(t);
+    return { realized: m.realized, revenue: m.soldRevenue, cost: m.costPerUnit * m.soldUnits };
+  }
+  const p = tradePnl(t);
+  if (p.open) return { realized: 0, revenue: 0, cost: 0 };
+  return { realized: p.pnl ?? 0, revenue: p.revenue ?? 0, cost: p.cost };
+}
+
+/** Статистика по одному товару (агрегат сделок с этим названием). */
+export interface ItemStat {
+  item: string;
+  count: number;
+  realized: number;
+  revenue: number;
+  cost: number;
+  roi: number | null;
+}
+
+/** Агрегат по виду сделки (flip/craft). */
+export interface KindStat {
+  count: number;
+  realized: number;
+  cost: number;
+  roi: number | null;
+}
+
+/** Прибыль за неделю (ts — начало недели, пн 00:00 UTC). */
+export interface WeekStat {
+  ts: number;
+  realized: number;
+}
+
+export interface JournalAnalytics {
+  /** Товары по убыванию прибыли. */
+  byItem: ItemStat[];
+  flip: KindStat;
+  craft: KindStat;
+  /** Прибыль по неделям, по возрастанию времени. */
+  byWeek: WeekStat[];
+  totalRealized: number;
+  totalRevenue: number;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Начало недели (понедельник 00:00 UTC) для метки. Эпоха 1970-01-01 — четверг. */
+function weekStart(ts: number): number {
+  const days = Math.floor(ts / DAY_MS);
+  const dow = (days + 4) % 7; // 0=вс … 6=сб
+  const sinceMon = (dow + 6) % 7;
+  return (days - sinceMon) * DAY_MS;
+}
+
+/** Аналитика журнала: что приносит больше денег, крафт vs перекуп, прибыль по неделям. */
+export function journalAnalytics(trades: Trade[]): JournalAnalytics {
+  const items = new Map<string, ItemStat>();
+  const flip: KindStat = { count: 0, realized: 0, cost: 0, roi: null };
+  const craft: KindStat = { count: 0, realized: 0, cost: 0, roi: null };
+  const weeks = new Map<number, number>();
+  let totalRealized = 0;
+  let totalRevenue = 0;
+
+  for (const t of trades) {
+    const { realized, revenue, cost } = realizedOf(t);
+    totalRealized += realized;
+    totalRevenue += revenue;
+
+    const it = items.get(t.item) ?? {
+      item: t.item,
+      count: 0,
+      realized: 0,
+      revenue: 0,
+      cost: 0,
+      roi: null,
+    };
+    it.count += 1;
+    it.realized += realized;
+    it.revenue += revenue;
+    it.cost += cost;
+    items.set(t.item, it);
+
+    const k = t.kind === 'craft' ? craft : flip;
+    k.count += 1;
+    k.realized += realized;
+    k.cost += cost;
+
+    if (revenue !== 0 || realized !== 0) {
+      const w = weekStart(t.closedAt ?? t.createdAt);
+      weeks.set(w, (weeks.get(w) ?? 0) + realized);
+    }
+  }
+
+  const withRoi = <T extends { realized: number; cost: number; roi: number | null }>(s: T): T => {
+    s.roi = s.cost > 0 ? (s.realized / s.cost) * 100 : null;
+    return s;
+  };
+
+  return {
+    byItem: [...items.values()].map(withRoi).sort((a, b) => b.realized - a.realized),
+    flip: withRoi(flip),
+    craft: withRoi(craft),
+    byWeek: [...weeks.entries()].map(([ts, realized]) => ({ ts, realized })).sort((a, b) => a.ts - b.ts),
+    totalRealized,
+    totalRevenue,
+  };
+}
+
 /**
  * Статус сделки для UI (цвет/фильтр):
  * - `attention` — не хватает данных: у крафта нет цены выставления или нулевые

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { craftMetrics, journalSummary, tradePnl, tradeStatus, type Trade } from './journal';
+import {
+  craftMetrics,
+  journalAnalytics,
+  journalSummary,
+  tradePnl,
+  tradeStatus,
+  type Trade,
+} from './journal';
 
 const trade = (o: Partial<Trade>): Trade => ({
   id: 'x',
@@ -89,6 +96,50 @@ describe('tradeStatus', () => {
     expect(
       tradeStatus(trade({ kind: 'craft', qty: 4, materials: 0, listPrice: 15000, soldUnits: 0 })),
     ).toBe('attention');
+  });
+});
+
+describe('journalAnalytics', () => {
+  it('топ товаров по прибыли + разбивка крафт/перекуп', () => {
+    const a = journalAnalytics([
+      // Сталь крафт: закрыт, прибыль 700 (выручка 1400, себест 700)
+      trade({ id: 'a', item: 'Сталь', kind: 'craft', qty: 7, materials: 700, soldUnits: 7, soldRevenue: 1400, createdAt: 0 }),
+      // Сталь ещё крафт: прибыль 300
+      trade({ id: 'b', item: 'Сталь', kind: 'craft', qty: 2, materials: 200, soldUnits: 2, soldRevenue: 500, createdAt: 0 }),
+      // Бинт flip закрыт: qty10 buy100 sell150 → pnl 500, cost 1000
+      trade({ id: 'c', item: 'Бинт', qty: 10, buy: 100, sell: 150, createdAt: 0 }),
+      // Аптечка flip открыт: не реализовано
+      trade({ id: 'd', item: 'Аптечка', qty: 5, buy: 100, createdAt: 0 }),
+    ]);
+
+    expect(a.byItem[0]).toMatchObject({ item: 'Сталь', count: 2, realized: 1000, revenue: 1900 });
+    expect(a.byItem[1]).toMatchObject({ item: 'Бинт', realized: 500 });
+    // Аптечка (открыт) — realized 0, в хвосте
+    expect(a.byItem.find((i) => i.item === 'Аптечка')?.realized).toBe(0);
+
+    expect(a.craft).toMatchObject({ count: 2, realized: 1000, cost: 900 });
+    expect(a.flip).toMatchObject({ count: 2, realized: 500, cost: 1000 });
+    expect(a.craft.roi).toBeCloseTo((1000 / 900) * 100, 1);
+    expect(a.totalRealized).toBe(1500);
+    expect(a.totalRevenue).toBe(3400); // Сталь 1900 + Бинт 10×150=1500, Аптечка 0
+  });
+
+  it('прибыль по неделям сгруппирована по времени закрытия', () => {
+    const WEEK = 7 * 86_400_000;
+    const a = journalAnalytics([
+      trade({ id: 'a', qty: 1, buy: 100, sell: 200, closedAt: 0, createdAt: 0 }), // +100
+      trade({ id: 'b', qty: 1, buy: 100, sell: 200, closedAt: WEEK, createdAt: 0 }), // +100 следующая неделя
+      trade({ id: 'c', qty: 1, buy: 100, sell: 300, closedAt: WEEK + 86_400_000, createdAt: 0 }), // +200 та же неделя
+    ]);
+    expect(a.byWeek.length).toBe(2);
+    expect(a.byWeek[1]!.realized).toBe(300); // 100 + 200 во второй неделе
+  });
+
+  it('пустой журнал — нули', () => {
+    const a = journalAnalytics([]);
+    expect(a.byItem).toEqual([]);
+    expect(a.byWeek).toEqual([]);
+    expect(a.totalRealized).toBe(0);
   });
 });
 

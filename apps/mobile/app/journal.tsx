@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   craftMetrics,
   journalSummary,
@@ -13,6 +13,7 @@ import {
 import { useJournal } from '../lib/journal';
 import { useAuth } from '../lib/auth';
 import { FeaturePromo, JournalMock } from '../components/FeaturePromo';
+import { JournalAnalytics } from '../components/JournalAnalytics';
 import { theme } from '../lib/theme';
 
 /** Оформление статуса сделки (логика — `tradeStatus` в @kupec/core). */
@@ -51,6 +52,7 @@ export default function Journal() {
   const [sell, setSell] = useState('');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<TradeStatus | 'all'>('all');
+  const [view, setView] = useState<'trades' | 'stats'>('trades');
 
   const summary = useMemo(() => journalSummary(trades), [trades]);
 
@@ -99,6 +101,27 @@ export default function Journal() {
         <Stat label="ROI" value={`${summary.roi.toFixed(0)}%`} color={theme.accent2} />
       </View>
 
+      <View style={styles.viewToggle}>
+        <Pressable
+          style={[styles.viewBtn, view === 'trades' && styles.viewBtnOn]}
+          onPress={() => setView('trades')}
+        >
+          <Text style={[styles.viewText, view === 'trades' && styles.viewTextOn]}>Сделки</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.viewBtn, view === 'stats' && styles.viewBtnOn]}
+          onPress={() => setView('stats')}
+        >
+          <Text style={[styles.viewText, view === 'stats' && styles.viewTextOn]}>📊 Аналитика</Text>
+        </Pressable>
+      </View>
+
+      {view === 'stats' ? (
+        <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          <JournalAnalytics trades={trades} />
+        </ScrollView>
+      ) : (
+        <>
       <View style={styles.form}>
         <TextInput
           style={[styles.input, { flex: 2 }]}
@@ -188,6 +211,8 @@ export default function Journal() {
           </Text>
         }
       />
+        </>
+      )}
 
       <GroupModal visible={groupOpen} onClose={() => setGroupOpen(false)} />
 
@@ -446,6 +471,11 @@ function Stat({ label, value, sub, color }: { label: string; value: string; sub?
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.bg, padding: 12, gap: 10 },
   stats: { flexDirection: 'row', gap: 8 },
+  viewToggle: { flexDirection: 'row', backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 3, alignSelf: 'flex-start' },
+  viewBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 7 },
+  viewBtnOn: { backgroundColor: theme.surface2 },
+  viewText: { color: theme.muted, fontSize: 13 },
+  viewTextOn: { color: theme.txt, fontWeight: '700' },
   stat: { flex: 1, backgroundColor: theme.surface, borderRadius: 12, padding: 12 },
   statLabel: { color: theme.muted, fontSize: 11, textTransform: 'uppercase' },
   statValue: { color: theme.txt, fontSize: 18, fontWeight: '700', marginTop: 2 },

@@ -13,6 +13,7 @@ import {
 import { useJournal } from '../../lib/journal';
 import { useStore } from '../../lib/store';
 import { Badge, Card, StatCard } from '../ui';
+import { JournalAnalytics } from './JournalAnalytics';
 
 type Kind = 'flip' | 'craft';
 
@@ -43,6 +44,7 @@ export function JournalTab() {
 
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<TradeStatus | 'all'>('all');
+  const [view, setView] = useState<'trades' | 'stats'>('trades');
 
   const summary = useMemo(() => journalSummary(trades), [trades]);
 
@@ -97,6 +99,15 @@ export function JournalTab() {
         <StatCard label="Всего сделок" value={summary.open + summary.closed} />
       </div>
 
+      <div className="flex gap-1 self-start rounded-xl bg-bg p-1">
+        <ViewBtn active={view === 'trades'} onClick={() => setView('trades')} label="Сделки" />
+        <ViewBtn active={view === 'stats'} onClick={() => setView('stats')} label="📊 Аналитика" />
+      </div>
+
+      {view === 'stats' ? (
+        <JournalAnalytics trades={trades} />
+      ) : (
+        <>
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => setAddOpen(true)}
@@ -173,6 +184,8 @@ export function JournalTab() {
           ))}
         </div>
       )}
+        </>
+      )}
 
       {selling && (
         <SellModal
@@ -222,6 +235,19 @@ function TradeCard({
     <CraftCard t={t} st={st} onSell={onSell} onEdit={onEdit} onDelete={onDelete} />
   ) : (
     <FlipCard t={t} st={st} onSell={onSell} onEdit={onEdit} onDelete={onDelete} />
+  );
+}
+
+function ViewBtn({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-lg px-4 py-1.5 text-sm transition ${
+        active ? 'bg-surface-2 font-semibold text-txt shadow-sm' : 'text-muted hover:text-txt'
+      }`}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -940,3 +966,4 @@ function Field({
     </label>
   );
 }
+
