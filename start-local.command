@@ -7,6 +7,9 @@ cd "$(dirname "$0")"
 export DATABASE_URL="postgres://kupec:kupec@localhost:5433/kupec"
 export JWT_SECRET="local-dev-secret"
 
+# Git-хуки репозитория (напр. commit-msg — запись в changelog для feat-коммитов).
+git config core.hooksPath .githooks 2>/dev/null || true
+
 echo "🚀 kupec — локальный запуск"
 echo "───────────────────────────────────────────"
 

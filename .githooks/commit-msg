@@ -1,0 +1,36 @@
+#!/bin/sh
+# Требует запись в changelog для каждого feat-коммита.
+# Данные: packages/core/src/data/changelog.json — правь через scripts/changelog.mjs.
+# Обход (редко): добавь [skip changelog] в текст коммита.
+
+msg_file="$1"
+subject=$(grep -v '^#' "$msg_file" | sed '/^[[:space:]]*$/d' | head -n1)
+
+# Только для feat-коммитов (feat: … или feat(scope): …).
+case "$subject" in
+  feat:*|feat\(*\):*) ;;
+  *) exit 0 ;;
+esac
+
+# Явный обход.
+if grep -q '\[skip changelog\]' "$msg_file"; then
+  exit 0
+fi
+
+# changelog.json должен быть в этом коммите.
+if git diff --cached --name-only | grep -q '^packages/core/src/data/changelog.json$'; then
+  exit 0
+fi
+
+cat >&2 <<'EOF'
+
+  ✗ feat-коммит без записи в «Что нового».
+
+  Добавь запись и застейджи её:
+      node scripts/changelog.mjs add <added|improved|fixed> "что сделал"
+      git add packages/core/src/data/changelog.json
+
+  Затем повтори коммит. Если запись не нужна — добавь в текст коммита [skip changelog].
+
+EOF
+exit 1
