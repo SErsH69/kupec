@@ -1,8 +1,36 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { APP_VERSION } from '@kupec/core';
 import { useAuth } from '../lib/auth';
 import { NotifyButton } from '../components/NotifyButton';
 import { theme } from '../lib/theme';
+
+const SEEN_KEY = 'kupec.changelog.seen';
+
+/** Строка «Что нового» с версией и точкой на непрочитанное. */
+function ChangelogRow() {
+  const router = useRouter();
+  const [seen, setSeen] = useState(APP_VERSION);
+  useEffect(() => {
+    AsyncStorage.getItem(SEEN_KEY).then((v) => setSeen(v ?? '')).catch(() => {});
+  }, []);
+  const open = () => {
+    setSeen(APP_VERSION);
+    AsyncStorage.setItem(SEEN_KEY, APP_VERSION).catch(() => {});
+    router.push('/changelog');
+  };
+  return (
+    <Pressable style={styles.newsRow} onPress={open}>
+      <Text style={styles.newsIcon}>🎉</Text>
+      <Text style={styles.newsTitle}>Что нового</Text>
+      {seen !== APP_VERSION && <View style={styles.dot} />}
+      <Text style={styles.newsVer}>v{APP_VERSION}</Text>
+      <Text style={styles.newsArrow}>→</Text>
+    </Pressable>
+  );
+}
 
 export default function Account() {
   const { user, api, register, login, logout } = useAuth();
@@ -86,6 +114,7 @@ export default function Account() {
         </View>
 
         <NotifyButton />
+        <ChangelogRow />
         <Pressable style={[styles.btn, styles.btnGhost]} onPress={logout}>
           <Text style={styles.btnGhostText}>Выйти</Text>
         </Pressable>
@@ -143,6 +172,7 @@ export default function Account() {
       </Pressable>
       <Text style={styles.hint}>Аккаунт синхронизирует журнал между устройствами.</Text>
       <NotifyButton />
+      <ChangelogRow />
     </View>
   );
 }
@@ -178,4 +208,20 @@ const styles = StyleSheet.create({
   btnText: { color: '#fff', fontWeight: '700' },
   btnGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.line, marginTop: 12 },
   btnGhostText: { color: theme.txt, fontWeight: '600' },
+  newsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: theme.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.line,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  newsIcon: { fontSize: 16 },
+  newsTitle: { color: theme.txt, fontSize: 14, fontWeight: '600' },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: theme.green },
+  newsVer: { color: theme.muted, fontSize: 12, marginLeft: 'auto' },
+  newsArrow: { color: theme.accent2, fontSize: 16 },
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useState } from 'react';
-import { SERVERS } from '@kupec/core';
+import { APP_VERSION, SERVERS } from '@kupec/core';
 import { useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { TABS } from '../lib/tabs';
@@ -16,7 +16,10 @@ import { NotifyBell } from './NotifyBell';
 import { Loading } from './ui';
 import { CookieBanner } from './CookieBanner';
 import { LegalDialog, type LegalTab } from './LegalDialog';
+import { ChangelogDialog } from './ChangelogDialog';
 import { Logo } from './Logo';
+
+const SEEN_KEY = 'kupec.changelog.seen';
 
 export function AppShell() {
   const { ready, server, setServer, importedPaths, loadServerRows, alertCount } = useStore();
@@ -42,6 +45,27 @@ export function AppShell() {
   const [authOpen, setAuthOpen] = useState(false);
   const [legal, setLegal] = useState<LegalTab | null>(null);
   const [loadingSrv, setLoadingSrv] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  const [seenVersion, setSeenVersion] = useState(APP_VERSION); // до гидрации не мигаем точкой
+
+  useEffect(() => {
+    try {
+      setSeenVersion(localStorage.getItem(SEEN_KEY) ?? '');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const openChangelog = () => {
+    setChangelogOpen(true);
+    setSeenVersion(APP_VERSION);
+    try {
+      localStorage.setItem(SEEN_KEY, APP_VERSION);
+    } catch {
+      /* ignore */
+    }
+  };
+  const hasNews = seenVersion !== APP_VERSION;
 
   const loadFromServer = async () => {
     setLoadingSrv(true);
@@ -143,6 +167,17 @@ export function AppShell() {
               Войти
             </button>
           )}
+          <button
+            onClick={openChangelog}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs text-muted hover:bg-surface-2 hover:text-txt"
+          >
+            <span>🎉</span>
+            <span>Что нового</span>
+            <span className="ml-auto rounded bg-surface-2 px-1.5 py-0.5 text-[10px] tabular-nums">
+              v{APP_VERSION}
+            </span>
+            {hasNews && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-green" />}
+          </button>
           <div className="px-1 text-[11px] leading-relaxed text-muted">
             Неофициальный инструмент. Данные — из публичного API игрового проекта.
           </div>
@@ -242,6 +277,7 @@ export function AppShell() {
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
       <LegalDialog open={legal != null} tab={legal ?? 'privacy'} onClose={() => setLegal(null)} />
+      <ChangelogDialog open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       <CookieBanner />
     </div>
   );

@@ -20,3 +20,4 @@ export * from './goals';
 export * from './upgrades';
 export * from './alerts';
 export * from './data/index';
+export * from './changelog';
