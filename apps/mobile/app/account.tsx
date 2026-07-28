@@ -52,8 +52,11 @@ export default function Account() {
       .getSettings()
       .then((s) => {
         if (!alive) return;
-        setName(s.name ?? '');
-        setSavedName(s.name ?? '');
+        // Старые аккаунты могли сохранить почту как имя — считаем «имя не задано».
+        const raw = (s.name ?? '').trim();
+        const clean = raw && raw !== user.email ? raw : '';
+        setName(clean);
+        setSavedName(clean);
       })
       .catch(() => {});
     return () => {
@@ -76,8 +79,17 @@ export default function Account() {
     return (
       <ScrollView style={{ backgroundColor: theme.bg }} contentContainerStyle={styles.container}>
         <View style={styles.card}>
-          <Text style={styles.name}>{name || 'Игрок'}</Text>
+          <Text style={styles.name}>{name.trim() || user.email}</Text>
           <Text style={styles.email}>{user.email}</Text>
+
+          <Text style={styles.cardLabel}>Почта</Text>
+          <TextInput
+            style={[styles.input, { color: theme.muted, backgroundColor: theme.bg }]}
+            value={user.email}
+            editable={false}
+          />
+          <Text style={styles.hint}>Логин аккаунта — менять пока нельзя.</Text>
+
           <Text style={styles.cardLabel}>Имя</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput
@@ -96,6 +108,7 @@ export default function Account() {
             </Pressable>
           </View>
           {nameMsg && <Text style={styles.hint}>{nameMsg}</Text>}
+          <Text style={styles.hint}>Если пусто — показываем почту. Имя синхронизируется между устройствами.</Text>
         </View>
 
         <View style={styles.card}>

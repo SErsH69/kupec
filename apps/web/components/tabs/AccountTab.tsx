@@ -39,14 +39,17 @@ function ProfileCard({ email, api }: { email: string; api: ReturnType<typeof use
       .getSettings()
       .then((s) => {
         if (!alive) return;
-        setName(s.name ?? '');
-        setSaved(s.name ?? '');
+        // Старые аккаунты могли сохранить почту как имя — считаем это «имя не задано».
+        const raw = (s.name ?? '').trim();
+        const clean = raw && raw !== email ? raw : '';
+        setName(clean);
+        setSaved(clean);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [api]);
+  }, [api, email]);
 
   const save = async () => {
     setBusy(true);
@@ -62,7 +65,9 @@ function ProfileCard({ email, api }: { email: string; api: ReturnType<typeof use
     }
   };
 
-  const initial = (name || email)[0]?.toUpperCase();
+  // Показываем имя, если задано; иначе — почту.
+  const display = name.trim() || email;
+  const initial = display[0]?.toUpperCase();
 
   return (
     <Card className="p-5">
@@ -71,12 +76,23 @@ function ProfileCard({ email, api }: { email: string; api: ReturnType<typeof use
           {initial}
         </div>
         <div className="min-w-0">
-          <div className="truncate text-lg font-bold">{name || 'Игрок'}</div>
+          <div className="truncate text-lg font-bold">{display}</div>
           <div className="truncate text-sm text-muted">{email}</div>
         </div>
       </div>
 
       <div className="mt-4 border-t border-line/50 pt-4">
+        <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">Почта</label>
+        <input
+          value={email}
+          readOnly
+          disabled
+          className="mt-1.5 w-full cursor-not-allowed rounded-lg border border-line bg-bg/60 px-3.5 py-2.5 text-sm text-muted"
+        />
+        <div className="mt-1 text-[11px] text-muted">Логин аккаунта — менять пока нельзя.</div>
+      </div>
+
+      <div className="mt-4">
         <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">Имя</label>
         <div className="mt-1.5 flex gap-2">
           <input
@@ -95,7 +111,7 @@ function ProfileCard({ email, api }: { email: string; api: ReturnType<typeof use
         </div>
         {msg && <div className="mt-1.5 text-xs text-muted">{msg}</div>}
         <div className="mt-1.5 text-[11px] text-muted">
-          Email — логин, менять его пока нельзя. Имя хранится в аккаунте и синхронизируется.
+          Если пусто — показываем почту. Имя хранится в аккаунте и синхронизируется между устройствами.
         </div>
       </div>
     </Card>
