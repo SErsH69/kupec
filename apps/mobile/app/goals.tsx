@@ -2,13 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   computeGoal,
+  deriveGoalHouse,
   findRealty,
+  houseLevelStates,
+  houseResale,
   maxLevel,
   mergePlans,
   money,
   REALTIES,
   upgradePlan,
   UPGRADE_LABEL,
+  type Goal,
+  type GoalHouse,
   type GoalItemResult,
   type UpgradeKind,
 } from '@kupec/core';
@@ -23,7 +28,7 @@ import { theme } from '../lib/theme';
  */
 export default function Goals() {
   const { user } = useAuth();
-  const { goals, rows, addGoal, addGoalWithItems, removeGoal, setGoalItem, removeGoalItem, toggleGoalFee } = useMarket();
+  const { goals, rows, addGoal, addGoalWithItems, removeGoal, setGoalItem, removeGoalItem, toggleGoalFee, setGoalBuyPrice, setGoalHouse } = useMarket();
 
   if (!user) {
     return (
@@ -52,6 +57,14 @@ export default function Goals() {
 
   const goal = goals.find((g) => g.id === activeId) ?? null;
   const result = useMemo(() => (goal ? computeGoal(goal, rows) : null), [goal, rows]);
+
+  // Миграция старых проектов прокачки: восстановить данные дома.
+  useEffect(() => {
+    if (goal && !goal.house) {
+      const h = deriveGoalHouse(goal);
+      if (h) setGoalHouse(goal.id, h);
+    }
+  }, [goal, setGoalHouse]);
 
   return (
     <View style={styles.container}>
@@ -124,6 +137,11 @@ export default function Goals() {
             data={withSectionHeaders(result.items, result.feeBySection)}
             keyExtractor={(r) => (r.kind === 'head' ? 'h:' + r.section : `i:${r.item.section ?? ''}|${r.item.name}`)}
             contentContainerStyle={{ paddingBottom: 40 }}
+            ListHeaderComponent={
+              goal.house ? (
+                <HouseSummary goal={goal} rows={rows} onBuyPrice={(p) => setGoalBuyPrice(goal.id, p)} />
+              ) : null
+            }
             renderItem={({ item: r }) =>
               r.kind === 'head' ? (
                 <View style={styles.secHead}>
@@ -168,8 +186,8 @@ export default function Goals() {
       <HouseUpgradeModal
         visible={houseOpen}
         onClose={() => setHouseOpen(false)}
-        onCreate={(name, items, fees) => {
-          addGoalWithItems(name, items, fees);
+        onCreate={(name, items, fees, house) => {
+          addGoalWithItems(name, items, fees, house);
           setHouseOpen(false);
         }}
       />
@@ -276,6 +294,95 @@ function withSectionHeaders(items: GoalItemResult[], fees: Record<string, { mone
 
 const KINDS: UpgradeKind[] = ['workshop', 'kitchen', 'pantry', 'garage'];
 
+/** Сводка по дому: уровни (сейчас→цель), цена покупки, за сколько продать сейчас. */
+function HouseSummary({
+  goal,
+  rows,
+  onBuyPrice,
+}: {
+  goal: Goal;
+  rows: import('@kupec/core').MarketRow[];
+  onBuyPrice: (p: number | undefined) => void;
+}) {
+  const house = goal.house!;
+  const levels = useMemo(() => houseLevelStates(goal), [goal]);
+  const resale = useMemo(() => houseResale(rows, house.num, house.type), [rows, house.num, house.type]);
+  const gos = useMemo(() => findRealty(house.num, house.type)?.gosPrice ?? null, [house.num, house.type]);
+  const [val, setVal] = useState(house.buyPrice ? String(house.buyPrice) : '');
+  useEffect(() => setVal(house.buyPrice ? String(house.buyPrice) : ''), [house.buyPrice]);
+  const diff = house.buyPrice != null && resale?.avg != null ? resale.avg - house.buyPrice : null;
+
+  return (
+    <View style={styles.houseCard}>
+      <View style={styles.houseHead}>
+        <Text style={styles.houseTitle}>
+          🏠 {house.type === 'house' ? 'Дом' : 'Квартира'} #{house.num}
+        </Text>
+        <View style={styles.chipRow}>
+          {levels.map((l) => {
+            const done = l.current >= l.to;
+            return (
+              <View key={l.kind} style={[styles.lvlChip, done && styles.lvlChipDone]}>
+                <Text style={[styles.lvlChipText, done && { color: theme.green }]}>
+                  {l.label}: ур. {l.current}
+                  {done ? ' ✓' : ` → ${l.to}`}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.houseRow}>
+        <View style={styles.houseBox}>
+          <Text style={styles.houseLabel}>Купил за</Text>
+          <View style={styles.buyInputWrap}>
+            <Text style={styles.dollar}>$</Text>
+            <TextInput
+              style={styles.buyInput}
+              keyboardType="numeric"
+              placeholder="6 600 000"
+              placeholderTextColor={theme.muted}
+              value={val}
+              onChangeText={setVal}
+              onBlur={() => onBuyPrice(val ? Number(val) : undefined)}
+            />
+          </View>
+        </View>
+        <View style={styles.houseBox}>
+          <Text style={styles.houseLabel}>Продать сейчас ~</Text>
+          <Text style={styles.resale} numberOfLines={1} adjustsFontSizeToFit>
+            {resale?.avg != null ? money(resale.avg) : '—'}
+          </Text>
+          <Text style={styles.houseSub}>
+            {resale?.min != null ? `${shortMoney(resale.min)}–${shortMoney(resale.max ?? 0)} · рынок` : 'нет в рынке'}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.houseRow}>
+        <View style={styles.houseBox}>
+          <Text style={styles.houseLabel}>Разница с покупкой</Text>
+          {diff != null ? (
+            <Text style={[styles.resale, { color: diff >= 0 ? theme.green : theme.red }]} numberOfLines={1} adjustsFontSizeToFit>
+              {diff > 0 ? '+' : ''}
+              {money(diff)}
+            </Text>
+          ) : (
+            <Text style={[styles.resale, { color: theme.muted }]}>—</Text>
+          )}
+        </View>
+      </View>
+
+      <Text style={styles.houseNote}>
+        «Продать сейчас» — цена у игроков (перепродажа)
+        {gos != null ? ` · гос-цена ${money(gos)} только у государства` : ''}. Недоделанный уходит ближе к нижней
+        границе.
+      </Text>
+    </View>
+  );
+}
+
 /** Мастер прокачки: номер дома → уровни → материалы → проект. */
 function HouseUpgradeModal({
   visible,
@@ -288,6 +395,7 @@ function HouseUpgradeModal({
     name: string,
     items: { name: string; need: number; have: number; section?: string }[],
     fees: { section: string; money: number; hours: number }[],
+    house?: GoalHouse,
   ) => void;
 }) {
   const [type, setType] = useState<'house' | 'apartment'>('house');
@@ -338,7 +446,15 @@ function HouseUpgradeModal({
         hours: st.hours,
       })),
     );
-    onCreate(`${label} — прокачка`, items, fees);
+    const house: GoalHouse | undefined = realty
+      ? {
+          num: realty.num,
+          type,
+          from: Object.fromEntries(kinds.map((k) => [k, from[k]])),
+          to: Object.fromEntries(kinds.map((k) => [k, to[k]])),
+        }
+      : undefined;
+    onCreate(`${label} — прокачка`, items, fees, house);
   };
 
   return (
@@ -638,6 +754,22 @@ const styles = StyleSheet.create({
   tabText: { color: theme.muted, fontSize: 13 },
   tabTextOn: { color: theme.txt, fontWeight: '700' },
   stats: { flexDirection: 'row', gap: 8 },
+  houseCard: { backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.line, padding: 12, marginBottom: 10, gap: 10 },
+  houseHead: { gap: 8 },
+  houseTitle: { color: theme.txt, fontSize: 14, fontWeight: '700' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  lvlChip: { backgroundColor: theme.surface2, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
+  lvlChipDone: { backgroundColor: theme.green + '26' },
+  lvlChipText: { color: theme.muted, fontSize: 11 },
+  houseRow: { flexDirection: 'row', gap: 8 },
+  houseBox: { flex: 1, backgroundColor: theme.bg, borderRadius: 10, padding: 10 },
+  houseLabel: { color: theme.muted, fontSize: 10, textTransform: 'uppercase' },
+  resale: { color: theme.green, fontSize: 17, fontWeight: '800', marginTop: 2 },
+  houseSub: { color: theme.muted, fontSize: 10, marginTop: 2 },
+  buyInputWrap: { flexDirection: 'row', alignItems: 'center', marginTop: 4, borderWidth: 1, borderColor: theme.line, borderRadius: 8, backgroundColor: theme.surface, paddingLeft: 8 },
+  dollar: { color: theme.muted, fontSize: 13 },
+  buyInput: { flex: 1, color: theme.txt, fontSize: 15, fontWeight: '700', textAlign: 'right', paddingHorizontal: 6, paddingVertical: 6 },
+  houseNote: { color: theme.muted, fontSize: 10, lineHeight: 15 },
   stat: { flex: 1, backgroundColor: theme.surface, borderRadius: 12, padding: 12 },
   statLabel: { color: theme.muted, fontSize: 11, textTransform: 'uppercase' },
   statValue: { color: theme.txt, fontSize: 17, fontWeight: '700', marginTop: 2 },
