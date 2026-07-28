@@ -16,6 +16,7 @@ import {
   targetHit,
   type Goal,
   type GoalFee,
+  type GoalHouse,
   type GoalItem,
   type MarketPath,
   type MarketRow,
@@ -87,7 +88,10 @@ interface StoreContextValue {
   goals: Goal[];
   addGoal: (name: string) => void;
   /** Создать проект сразу со списком материалов (напр. из плана прокачки дома). */
-  addGoalWithItems: (name: string, items: GoalItem[], fees?: GoalFee[]) => void;
+  addGoalWithItems: (name: string, items: GoalItem[], fees?: GoalFee[], house?: GoalHouse) => void;
+  setGoalBuyPrice: (id: string, price: number | undefined) => void;
+  /** Привязать данные дома (для миграции старых проектов). */
+  setGoalHouse: (id: string, house: GoalHouse) => void;
   renameGoal: (id: string, name: string) => void;
   removeGoal: (id: string) => void;
   /** Добавить/обновить позицию проекта (по имени материала). */
@@ -223,16 +227,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     track('goal_add', {});
   }, []);
 
-  const addGoalWithItems = useCallback((name: string, items: GoalItem[], fees?: GoalFee[]) => {
-    const goal: Goal = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: name.trim() || 'Проект',
-      items,
-      fees,
-      createdAt: Date.now(),
-    };
-    setState((p) => ({ ...p, goals: [...p.goals, goal] }));
-    track('goal_add', { from: 'house_upgrade', items: items.length });
+  const addGoalWithItems = useCallback(
+    (name: string, items: GoalItem[], fees?: GoalFee[], house?: GoalHouse) => {
+      const goal: Goal = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: name.trim() || 'Проект',
+        items,
+        fees,
+        house,
+        createdAt: Date.now(),
+      };
+      setState((p) => ({ ...p, goals: [...p.goals, goal] }));
+      track('goal_add', { from: 'house_upgrade', items: items.length });
+    },
+    [],
+  );
+
+  const setGoalBuyPrice = useCallback((id: string, price: number | undefined) => {
+    setState((p) => ({
+      ...p,
+      goals: p.goals.map((g) =>
+        g.id === id && g.house ? { ...g, house: { ...g.house, buyPrice: price } } : g,
+      ),
+    }));
+  }, []);
+
+  const setGoalHouse = useCallback((id: string, house: GoalHouse) => {
+    setState((p) => ({
+      ...p,
+      goals: p.goals.map((g) => (g.id === id && !g.house ? { ...g, house } : g)),
+    }));
   }, []);
 
   const renameGoal = useCallback((id: string, name: string) => {
@@ -334,6 +358,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     goals: state.goals,
     addGoal,
     addGoalWithItems,
+    setGoalBuyPrice,
+    setGoalHouse,
     renameGoal,
     removeGoal,
     setGoalItem,

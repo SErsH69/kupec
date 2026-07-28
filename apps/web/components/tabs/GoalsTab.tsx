@@ -3,13 +3,18 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   computeGoal,
+  deriveGoalHouse,
   findRealty,
+  houseLevelStates,
+  houseResale,
   maxLevel,
   mergePlans,
   money,
   REALTIES,
   upgradePlan,
   UPGRADE_LABEL,
+  type Goal,
+  type GoalHouse,
   type GoalItemResult,
   type UpgradeKind,
 } from '@kupec/core';
@@ -21,7 +26,7 @@ import { Badge, Card, StatCard } from '../ui';
  * где брать дешевле (рынок или крафт) и сколько осталось вложить.
  */
 export function GoalsTab() {
-  const { goals, rows, items, addGoal, addGoalWithItems, renameGoal, removeGoal, setGoalItem, removeGoalItem, toggleGoalFee } =
+  const { goals, rows, items, addGoal, addGoalWithItems, renameGoal, removeGoal, setGoalItem, removeGoalItem, toggleGoalFee, setGoalBuyPrice, setGoalHouse } =
     useStore();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
@@ -36,6 +41,14 @@ export function GoalsTab() {
 
   const goal = goals.find((g) => g.id === activeId) ?? null;
   const result = useMemo(() => (goal ? computeGoal(goal, rows) : null), [goal, rows]);
+
+  // Миграция старых проектов прокачки: восстановить данные дома из названия/секций.
+  useEffect(() => {
+    if (goal && !goal.house) {
+      const h = deriveGoalHouse(goal);
+      if (h) setGoalHouse(goal.id, h);
+    }
+  }, [goal, setGoalHouse]);
 
   const itemNames = useMemo(
     () => Array.from(new Set(items.map((i) => i.name).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ru')),
@@ -119,6 +132,13 @@ export function GoalsTab() {
               hint={result.feeHours > 0 ? `${result.feeHours} ч на все улучшения` : 'всё количество'}
             />
           </div>
+
+          {goal.house && (
+            <HouseSummary
+              goal={goal}
+              onBuyPrice={(p) => setGoalBuyPrice(goal.id, p)}
+            />
+          )}
 
           <Card className="p-4">
             <div className="flex items-center justify-between gap-3">
@@ -254,8 +274,8 @@ export function GoalsTab() {
       {houseOpen && (
         <HouseUpgradeModal
           onClose={() => setHouseOpen(false)}
-          onCreate={(name, goalItems, fees) => {
-            addGoalWithItems(name, goalItems, fees);
+          onCreate={(name, goalItems, fees, house) => {
+            addGoalWithItems(name, goalItems, fees, house);
             setHouseOpen(false);
           }}
         />
@@ -478,6 +498,89 @@ function HousePicker({
  * Мастер: номер дома → характеристики из каталога → текущие и целевые уровни
  * разделов → таблица «что купить» и создание проекта одной кнопкой.
  */
+/** Сводка по дому: уровни (сейчас→цель), цена покупки, за сколько продать сейчас. */
+function HouseSummary({ goal, onBuyPrice }: { goal: Goal; onBuyPrice: (p: number | undefined) => void }) {
+  const { rows } = useStore();
+  const house = goal.house!;
+  const levels = useMemo(() => houseLevelStates(goal), [goal]);
+  const resale = useMemo(() => houseResale(rows, house.num, house.type), [rows, house.num, house.type]);
+  const gos = useMemo(() => findRealty(house.num, house.type)?.gosPrice ?? null, [house.num, house.type]);
+  const [val, setVal] = useState(house.buyPrice ? String(house.buyPrice) : '');
+  useEffect(() => setVal(house.buyPrice ? String(house.buyPrice) : ''), [house.buyPrice]);
+
+  const diff = house.buyPrice != null && resale?.avg != null ? resale.avg - house.buyPrice : null;
+
+  return (
+    <Card className="p-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-sm font-semibold">
+          🏠 {house.type === 'house' ? 'Дом' : 'Квартира'} #{house.num}
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {levels.map((l) => {
+            const done = l.current >= l.to;
+            return (
+              <span
+                key={l.kind}
+                className={`rounded-md px-2 py-1 text-xs ${done ? 'bg-green/15 text-green' : 'bg-surface-2 text-muted'}`}
+                title={`было ур. ${l.from}`}
+              >
+                {l.label}: ур. {l.current}
+                {done ? ' ✓' : ` → ${l.to}`}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-lg bg-bg/50 p-3">
+          <div className="text-[11px] uppercase tracking-wide text-muted">Купил за</div>
+          <div className="mt-1 flex items-center rounded-md border border-line bg-surface pl-2 focus-within:border-accent">
+            <span className="text-sm text-muted">$</span>
+            <input
+              type="number"
+              value={val}
+              onChange={(e) => setVal(e.target.value)}
+              onBlur={() => onBuyPrice(val ? Number(val) : undefined)}
+              placeholder="напр. 6 600 000"
+              className="w-full bg-transparent px-1.5 py-1 text-right text-base font-bold tabular-nums outline-none placeholder:text-sm placeholder:font-normal placeholder:text-muted/50"
+            />
+          </div>
+        </div>
+
+        <div className="rounded-lg bg-bg/50 p-3">
+          <div className="text-[11px] uppercase tracking-wide text-muted">Продать сейчас ~</div>
+          <div className="mt-1 text-lg font-bold tabular-nums text-green">
+            {resale?.avg != null ? money(resale.avg) : '—'}
+          </div>
+          <div className="text-[11px] text-muted">
+            {resale?.min != null ? `${money(resale.min)}–${money(resale.max)} · рынок игроков` : 'нет в данных рынка'}
+          </div>
+        </div>
+
+        <div className="rounded-lg bg-bg/50 p-3">
+          <div className="text-[11px] uppercase tracking-wide text-muted">Разница с покупкой</div>
+          {diff != null ? (
+            <div className={`mt-1 text-lg font-bold tabular-nums ${diff >= 0 ? 'text-green' : 'text-red'}`}>
+              {diff > 0 ? '+' : ''}
+              {money(diff)}
+            </div>
+          ) : (
+            <div className="mt-1 text-lg text-muted">—</div>
+          )}
+          <div className="text-[11px] text-muted">резейл − покупка</div>
+        </div>
+      </div>
+
+      <div className="mt-2 text-[11px] leading-relaxed text-muted">
+        «Продать сейчас» — цена у <b className="text-txt">игроков</b> (перепродажа){gos != null && <> · гос-цена {money(gos)} только у государства</>}.
+        Недоделанный дом уходит ближе к нижней границе диапазона, прокачанный — к верхней.
+      </div>
+    </Card>
+  );
+}
+
 function HouseUpgradeModal({
   onClose,
   onCreate,
@@ -487,6 +590,7 @@ function HouseUpgradeModal({
     name: string,
     items: { name: string; need: number; have: number; section?: string }[],
     fees: { section: string; money: number; hours: number }[],
+    house?: GoalHouse,
   ) => void;
 }) {
   const [type, setType] = useState<'house' | 'apartment'>('house');
@@ -533,7 +637,15 @@ function HouseUpgradeModal({
         hours: st.hours,
       })),
     );
-    onCreate(`${label} — прокачка`, items, fees);
+    const house: GoalHouse | undefined = realty
+      ? {
+          num: realty.num,
+          type,
+          from: Object.fromEntries(kinds.map((k) => [k, from[k]])),
+          to: Object.fromEntries(kinds.map((k) => [k, to[k]])),
+        }
+      : undefined;
+    onCreate(`${label} — прокачка`, items, fees, house);
   };
 
   return (

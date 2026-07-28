@@ -1,6 +1,7 @@
 import type { MarketRow } from './types';
 import { RECIPES, type Recipe } from './data/index';
 import { bestUnitCost, itemIndex, nameKey, recipeIndex, type UnitCost } from './craft';
+import { UPGRADE_LABEL, type UpgradeKind } from './upgrades';
 
 /** Позиция цели: что нужно и сколько уже есть. */
 export interface GoalItem {
@@ -21,6 +22,18 @@ export interface GoalFee {
   paid?: boolean;
 }
 
+/** Привязка цели к конкретному дому/квартире (для прокачки). */
+export interface GoalHouse {
+  num: number;
+  type: 'house' | 'apartment';
+  /** За сколько куплен (цена у игрока/государства). */
+  buyPrice?: number;
+  /** Уровни при создании проекта — «было». */
+  from: Partial<Record<UpgradeKind, number>>;
+  /** Целевые уровни — «хочу». */
+  to: Partial<Record<UpgradeKind, number>>;
+}
+
 /** Цель («прокачать дом», «собрать на тачку») — список нужных материалов. */
 export interface Goal {
   id: string;
@@ -30,6 +43,93 @@ export interface Goal {
   note?: string;
   /** Взносы за улучшения — отдельная статья расходов помимо материалов. */
   fees?: GoalFee[];
+  /** Если это прокачка дома — данные дома (номер, уровни, цена покупки). */
+  house?: GoalHouse;
+}
+
+/** Состояние одного улучшения: было → сейчас (по отметкам) → цель. */
+export interface HouseLevelState {
+  kind: UpgradeKind;
+  label: string;
+  from: number;
+  to: number;
+  /** Достигнутый уровень: было + подряд идущие завершённые уровни (материалы + взнос). */
+  current: number;
+}
+
+/**
+ * Текущие уровни по каждому улучшению дома. «Завершён» уровень L, если все его
+ * материалы набраны (have ≥ need) и взнос за него оплачен. current = «было» плюс
+ * идущие подряд завершённые уровни.
+ */
+export function houseLevelStates(goal: Goal): HouseLevelState[] {
+  const h = goal.house;
+  if (!h) return [];
+  const kinds = Object.keys(h.to) as UpgradeKind[];
+  return kinds.map((k) => {
+    const from = h.from[k] ?? 0;
+    const to = h.to[k] ?? from;
+    let current = from;
+    for (let lvl = from + 1; lvl <= to; lvl++) {
+      const sec = `${UPGRADE_LABEL[k]} · ур. ${lvl}`;
+      const items = goal.items.filter((i) => i.section === sec);
+      const fee = goal.fees?.find((f) => f.section === sec);
+      const itemsDone = items.length > 0 && items.every((i) => i.have >= i.need);
+      const feeDone = !fee || fee.paid === true;
+      if (itemsDone && feeDone) current = lvl;
+      else break;
+    }
+    return { kind: k, label: UPGRADE_LABEL[k], from, to, current };
+  });
+}
+
+/**
+ * Восстановить данные дома для СТАРОГО проекта (создан до появления `house`):
+ * номер — из названия «… #N …», уровни — из секций «<Раздел> · ур. L».
+ * null — не похоже на прокачку дома.
+ */
+export function deriveGoalHouse(goal: Goal): GoalHouse | null {
+  if (goal.house) return goal.house;
+  const m = goal.name.match(/#(\d+)/);
+  if (!m) return null;
+  const num = Number(m[1]);
+  const type: 'house' | 'apartment' = /квартир/i.test(goal.name) ? 'apartment' : 'house';
+  const labelToKind = new Map(
+    (Object.entries(UPGRADE_LABEL) as [UpgradeKind, string][]).map(([k, v]) => [v, k]),
+  );
+  const seen: Partial<Record<UpgradeKind, { min: number; max: number }>> = {};
+  for (const it of goal.items) {
+    const sm = it.section?.match(/^(.+) · ур\. (\d+)$/);
+    if (!sm) continue;
+    const kind = labelToKind.get(sm[1]!);
+    if (!kind) continue;
+    const lvl = Number(sm[2]);
+    const s = seen[kind] ?? { min: Infinity, max: -Infinity };
+    s.min = Math.min(s.min, lvl);
+    s.max = Math.max(s.max, lvl);
+    seen[kind] = s;
+  }
+  const kinds = Object.keys(seen) as UpgradeKind[];
+  if (!kinds.length) return null;
+  const from: Partial<Record<UpgradeKind, number>> = {};
+  const to: Partial<Record<UpgradeKind, number>> = {};
+  for (const k of kinds) {
+    from[k] = Math.max(0, seen[k]!.min - 1);
+    to[k] = seen[k]!.max;
+  }
+  return { num, type, from, to };
+}
+
+/** Рыночная цена перепродажи дома (у игроков) по номеру. null — нет в данных. */
+export function houseResale(
+  rows: MarketRow[],
+  num: number,
+  type: 'house' | 'apartment',
+): { avg: number | null; min: number | null; max: number | null } | null {
+  const path = type === 'house' ? 'houses' : 'apartments';
+  const row = rows.find((r) => r._path === path && String(r.id) === String(num));
+  if (!row) return null;
+  return { avg: row.avg ?? null, min: row.min ?? null, max: row.max ?? null };
 }
 
 /** Откуда выгоднее взять недостающее. */

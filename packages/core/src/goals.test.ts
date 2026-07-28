@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeGoal, type Goal } from './goals';
+import { computeGoal, houseLevelStates, houseResale, type Goal } from './goals';
 import type { MarketRow } from './types';
 import type { Recipe } from './data/index';
 
@@ -135,5 +135,70 @@ describe('оплаченные взносы', () => {
     expect(r.feeHours).toBe(12);
     expect(r.remainingWithFees).toBe(1000 + 450_000);
     expect(r.feeBySection['Мастерская · ур. 1']!.paid).toBe(true);
+  });
+});
+
+describe('houseLevelStates', () => {
+  const base: Goal = {
+    id: 'h',
+    name: 'Дом #548 — прокачка',
+    createdAt: 0,
+    house: {
+      num: 548,
+      type: 'house',
+      from: { workshop: 0, pantry: 1 },
+      to: { workshop: 2, pantry: 2 },
+    },
+    items: [
+      { name: 'СМ1', need: 12, have: 0, section: 'Мастерская · ур. 1' },
+      { name: 'СМ1', need: 24, have: 0, section: 'Мастерская · ур. 2' },
+      { name: 'ПМ', need: 10, have: 0, section: 'Кладовка · ур. 2' },
+    ],
+    fees: [
+      { section: 'Мастерская · ур. 1', money: 150_000, hours: 6 },
+      { section: 'Мастерская · ур. 2', money: 450_000, hours: 12 },
+      { section: 'Кладовка · ур. 2', money: 100_000, hours: 4 },
+    ],
+  };
+
+  it('ничего не отмечено — current = from', () => {
+    const s = houseLevelStates(base);
+    expect(s.find((x) => x.kind === 'workshop')).toMatchObject({ from: 0, to: 2, current: 0 });
+    expect(s.find((x) => x.kind === 'pantry')).toMatchObject({ from: 1, to: 2, current: 1 });
+  });
+
+  it('ур.1 мастерской набран + взнос оплачен → current 1', () => {
+    const g: Goal = {
+      ...base,
+      items: base.items.map((i) => (i.section === 'Мастерская · ур. 1' ? { ...i, have: 12 } : i)),
+      fees: base.fees!.map((f) => (f.section === 'Мастерская · ур. 1' ? { ...f, paid: true } : f)),
+    };
+    expect(houseLevelStates(g).find((x) => x.kind === 'workshop')!.current).toBe(1);
+  });
+
+  it('материалы есть, но взнос не оплачен — уровень не засчитан', () => {
+    const g: Goal = {
+      ...base,
+      items: base.items.map((i) => (i.section === 'Мастерская · ур. 1' ? { ...i, have: 12 } : i)),
+    };
+    expect(houseLevelStates(g).find((x) => x.kind === 'workshop')!.current).toBe(0);
+  });
+
+  it('нет house — пусто', () => {
+    expect(houseLevelStates({ id: 'x', name: 'x', createdAt: 0, items: [] })).toEqual([]);
+  });
+});
+
+describe('houseResale', () => {
+  const rows: MarketRow[] = [
+    { id: '548', name: 'Дом №548', total: null, sold: 5, avg: 5_425_000, min: 4_000_000, max: 7_000_000, _path: 'houses', sellRate: null, turnover: null, spreadPct: null, perDay: null },
+    { id: '783', name: 'Дом №783', total: null, sold: 3, avg: 1_400_000, min: 1_100_000, max: 1_610_000, _path: 'houses', sellRate: null, turnover: null, spreadPct: null, perDay: null },
+  ];
+  it('находит цену дома по номеру', () => {
+    expect(houseResale(rows, 548, 'house')).toEqual({ avg: 5_425_000, min: 4_000_000, max: 7_000_000 });
+  });
+  it('нет дома → null', () => {
+    expect(houseResale(rows, 999, 'house')).toBeNull();
+    expect(houseResale(rows, 548, 'apartment')).toBeNull();
   });
 });
