@@ -25,6 +25,9 @@ interface AuthContextValue {
   token: string | null;
   user: AuthUser | null;
   api: Api;
+  /** Отображаемое имя из настроек (пусто, если не задано). Общий источник для сайдбара и кабинета. */
+  profileName: string;
+  setProfileName: (name: string) => void;
   register: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   changePassword: (current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
@@ -36,6 +39,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ token: null, user: null });
   const [ready, setReady] = useState(false);
+  const [profileName, setProfileName] = useState('');
 
   // Держим токен в ref, чтобы api-клиент всегда читал актуальное значение.
   const tokenRef = useRef<string | null>(null);
@@ -52,6 +56,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setReady(true);
   }, []);
+
+  // Имя из настроек — грузим при входе, чтобы сайдбар показывал его, а не почту.
+  useEffect(() => {
+    if (!state.user) {
+      setProfileName('');
+      return;
+    }
+    let alive = true;
+    api
+      .getSettings()
+      .then((s) => {
+        if (!alive) return;
+        const raw = (s.name ?? '').trim();
+        setProfileName(raw && raw !== state.user!.email ? raw : '');
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [state.user, api]);
 
   const persist = useCallback((s: AuthState) => {
     setState(s);
@@ -87,6 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     token: state.token,
     user: state.user,
     api,
+    profileName,
+    setProfileName,
     register: (email, password) => auth('register', email, password),
     login: (email, password) => auth('login', email, password),
     changePassword: async (current, next) => {

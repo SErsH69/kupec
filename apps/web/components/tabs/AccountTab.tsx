@@ -28,6 +28,7 @@ export function AccountTab() {
 }
 
 function ProfileCard({ email, api }: { email: string; api: ReturnType<typeof useAuth>['api'] }) {
+  const { setProfileName } = useAuth();
   const [name, setName] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,6 +58,7 @@ function ProfileCard({ email, api }: { email: string; api: ReturnType<typeof use
     try {
       await api.updateSettings({ name: name.trim() });
       setSaved(name.trim());
+      setProfileName(name.trim() && name.trim() !== email ? name.trim() : '');
       setMsg('Сохранено');
     } catch {
       setMsg('Не удалось сохранить');
