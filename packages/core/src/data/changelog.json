@@ -1,12 +1,18 @@
 {
   "_note": "История версий продукта. Правь через scripts/changelog.mjs (add / release), не руками. unreleased копится и превращается в релиз командой release.",
-  "unreleased": [
-    {
-      "type": "improved",
-      "text": "Changelog ведётся автоматически: запись обязательна в каждом feat-коммите (git-хук + scripts/changelog.mjs)."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "0.10.0",
+      "date": "28.07.2026",
+      "title": "Автоматизация changelog",
+      "changes": [
+        {
+          "type": "improved",
+          "text": "Changelog ведётся автоматически: запись обязательна в каждом feat-коммите (git-хук + scripts/changelog.mjs)."
+        }
+      ]
+    },
     {
       "version": "0.9.0",
       "date": "27.07.2026",
