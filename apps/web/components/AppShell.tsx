@@ -179,7 +179,8 @@ export function AppShell() {
             {hasNews && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-green" />}
           </button>
           <div className="px-1 text-[11px] leading-relaxed text-muted">
-            Неофициальный инструмент. Данные — из публичного API игрового проекта.
+            Неофициальный инструмент. <span className="text-txt">Не является официальным сайтом или
+            сервисом игрового проекта</span> и не связан с его разработчиками. Данные — из публичного API.
           </div>
           <div className="flex gap-2 px-1 text-[11px] text-muted">
             <button onClick={() => setLegal('privacy')} className="hover:text-txt hover:underline">

@@ -131,6 +131,7 @@ export default function Account() {
         <Pressable style={[styles.btn, styles.btnGhost]} onPress={logout}>
           <Text style={styles.btnGhostText}>Выйти</Text>
         </Pressable>
+        <Disclaimer />
       </ScrollView>
     );
   }
@@ -186,7 +187,18 @@ export default function Account() {
       <Text style={styles.hint}>Аккаунт синхронизирует журнал между устройствами.</Text>
       <NotifyButton />
       <ChangelogRow />
+      <Disclaimer />
     </View>
+  );
+}
+
+/** Обязательная плашка: неофициальный сервис (требование правообладателя API). */
+function Disclaimer() {
+  return (
+    <Text style={styles.disclaimer}>
+      Неофициальный инструмент. Не является официальным сайтом или сервисом игрового проекта и не
+      связан с его разработчиками. Данные — из публичного API.
+    </Text>
   );
 }
 
@@ -237,4 +249,5 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: theme.green },
   newsVer: { color: theme.muted, fontSize: 12, marginLeft: 'auto' },
   newsArrow: { color: theme.accent2, fontSize: 16 },
+  disclaimer: { color: theme.muted, fontSize: 11, lineHeight: 16, marginTop: 8, textAlign: 'center' },
 });
