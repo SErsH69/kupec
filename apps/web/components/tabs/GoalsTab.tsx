@@ -16,9 +16,11 @@ import {
   type Goal,
   type GoalHouse,
   type GoalItemResult,
+  type GoalResult,
   type UpgradeKind,
 } from '@kupec/core';
 import { useStore } from '../../lib/store';
+import { useAuth } from '../../lib/auth';
 import { Badge, Card, StatCard } from '../ui';
 
 /**
@@ -136,6 +138,7 @@ export function GoalsTab() {
           {goal.house && (
             <HouseSummary
               goal={goal}
+              result={result}
               onBuyPrice={(p) => setGoalBuyPrice(goal.id, p)}
             />
           )}
@@ -498,9 +501,18 @@ function HousePicker({
  * Мастер: номер дома → характеристики из каталога → текущие и целевые уровни
  * разделов → таблица «что купить» и создание проекта одной кнопкой.
  */
-/** Сводка по дому: уровни (сейчас→цель), цена покупки, за сколько продать сейчас. */
-function HouseSummary({ goal, onBuyPrice }: { goal: Goal; onBuyPrice: (p: number | undefined) => void }) {
-  const { rows } = useStore();
+/** Сводка по дому: уровни, купил за, вложено в улучшения, оценка + рынок-справка. */
+function HouseSummary({
+  goal,
+  result,
+  onBuyPrice,
+}: {
+  goal: Goal;
+  result: GoalResult;
+  onBuyPrice: (p: number | undefined) => void;
+}) {
+  const { rows, server } = useStore();
+  const { api } = useAuth();
   const house = goal.house!;
   const levels = useMemo(() => houseLevelStates(goal), [goal]);
   const resale = useMemo(() => houseResale(rows, house.num, house.type), [rows, house.num, house.type]);
@@ -508,7 +520,46 @@ function HouseSummary({ goal, onBuyPrice }: { goal: Goal; onBuyPrice: (p: number
   const [val, setVal] = useState(house.buyPrice ? String(house.buyPrice) : '');
   useEffect(() => setVal(house.buyPrice ? String(house.buyPrice) : ''), [house.buyPrice]);
 
-  const diff = house.buyPrice != null && resale?.avg != null ? resale.avg - house.buyPrice : null;
+  // Цена «сейчас» — только если есть живые объявления (avg>0). Иначе берём
+  // последнюю известную из истории цен (дома выставляют редко — 0 не значит «даром»).
+  const currentAvg = resale?.avg && resale.avg > 0 ? resale.avg : null;
+  const [last, setLast] = useState<{ avg: number; daysAgo: number } | null>(null);
+  useEffect(() => {
+    if (currentAvg != null) {
+      setLast(null);
+      return;
+    }
+    let alive = true;
+    api
+      .getHistory(server, 'houses', String(house.num))
+      .then(({ points }) => {
+        if (!alive) return;
+        const priced = points.filter((p) => p.avg != null && p.avg > 0);
+        if (!priced.length) return setLast(null);
+        const lastP = priced.reduce((a, b) => (new Date(a.at) > new Date(b.at) ? a : b));
+        const daysAgo = Math.max(0, Math.round((Date.now() - new Date(lastP.at).getTime()) / 86_400_000));
+        setLast({ avg: lastP.avg!, daysAgo });
+      })
+      .catch(() => setLast(null));
+    return () => {
+      alive = false;
+    };
+  }, [api, server, house.num, currentAvg]);
+
+  const price = currentAvg ?? last?.avg ?? null;
+
+  // Вложено в улучшения = собранные материалы по текущим ценам + оплаченные взносы (по галкам).
+  const investedMaterials = useMemo(
+    () => result.items.reduce((s, it) => s + Math.max(0, it.have) * (it.unit ?? it.market ?? 0), 0),
+    [result],
+  );
+  const paidFees = useMemo(
+    () => (goal.fees ?? []).filter((f) => f.paid).reduce((s, f) => s + f.money, 0),
+    [goal.fees],
+  );
+  const invested = investedMaterials + paidFees;
+  const buy = house.buyPrice ?? 0;
+  const estimate = buy + invested; // купил + вложенные улучшения
 
   return (
     <Card className="p-4">
@@ -550,32 +601,33 @@ function HouseSummary({ goal, onBuyPrice }: { goal: Goal; onBuyPrice: (p: number
         </div>
 
         <div className="rounded-lg bg-bg/50 p-3">
-          <div className="text-[11px] uppercase tracking-wide text-muted">Продать сейчас ~</div>
-          <div className="mt-1 text-lg font-bold tabular-nums text-green">
-            {resale?.avg != null ? money(resale.avg) : '—'}
-          </div>
+          <div className="text-[11px] uppercase tracking-wide text-muted">Вложено в улучшения</div>
+          <div className="mt-1 text-lg font-bold tabular-nums text-txt">{money(invested)}</div>
           <div className="text-[11px] text-muted">
-            {resale?.min != null ? `${money(resale.min)}–${money(resale.max)} · рынок игроков` : 'нет в данных рынка'}
+            материалы {money(investedMaterials)} + взносы {money(paidFees)}
           </div>
         </div>
 
-        <div className="rounded-lg bg-bg/50 p-3">
-          <div className="text-[11px] uppercase tracking-wide text-muted">Разница с покупкой</div>
-          {diff != null ? (
-            <div className={`mt-1 text-lg font-bold tabular-nums ${diff >= 0 ? 'text-green' : 'text-red'}`}>
-              {diff > 0 ? '+' : ''}
-              {money(diff)}
-            </div>
-          ) : (
-            <div className="mt-1 text-lg text-muted">—</div>
-          )}
-          <div className="text-[11px] text-muted">резейл − покупка</div>
+        <div className="rounded-lg border border-green/25 bg-green/5 p-3">
+          <div className="text-[11px] uppercase tracking-wide text-muted">≈ Оценка стоимости</div>
+          <div className="mt-1 text-lg font-bold tabular-nums text-green">{money(estimate)}</div>
+          <div className="text-[11px] text-muted">купил {money(buy)} + улучшения {money(invested)}</div>
         </div>
       </div>
 
       <div className="mt-2 text-[11px] leading-relaxed text-muted">
-        «Продать сейчас» — цена у <b className="text-txt">игроков</b> (перепродажа){gos != null && <> · гос-цена {money(gos)} только у государства</>}.
-        Недоделанный дом уходит ближе к нижней границе диапазона, прокачанный — к верхней.
+        <b className="text-txt">Оценка</b> = сколько вложено (покупка + улучшения по галкам, материалы по
+        текущим ценам). На рынке похожие #{house.num} продают{' '}
+        {price != null ? (
+          <b className="text-txt">
+            ~{money(price)}
+            {currentAvg == null && last != null && <> (последняя цена {last.daysAgo === 0 ? 'сегодня' : `${last.daysAgo} дн. назад`}, сейчас объявлений нет)</>}
+          </b>
+        ) : (
+          <>цены нет в данных</>
+        )}
+        {gos != null && <> · гос-цена {money(gos)} только у государства</>}. Реальная цена продажи —
+        по договорённости с покупателем.
       </div>
     </Card>
   );

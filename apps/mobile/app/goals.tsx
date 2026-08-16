@@ -139,7 +139,7 @@ export default function Goals() {
             contentContainerStyle={{ paddingBottom: 40 }}
             ListHeaderComponent={
               goal.house ? (
-                <HouseSummary goal={goal} rows={rows} onBuyPrice={(p) => setGoalBuyPrice(goal.id, p)} />
+                <HouseSummary goal={goal} rows={rows} result={result} onBuyPrice={(p) => setGoalBuyPrice(goal.id, p)} />
               ) : null
             }
             renderItem={({ item: r }) =>
@@ -298,19 +298,66 @@ const KINDS: UpgradeKind[] = ['workshop', 'kitchen', 'pantry', 'garage'];
 function HouseSummary({
   goal,
   rows,
+  result,
   onBuyPrice,
 }: {
   goal: Goal;
   rows: import('@kupec/core').MarketRow[];
+  result: import('@kupec/core').GoalResult;
   onBuyPrice: (p: number | undefined) => void;
 }) {
+  const { api } = useAuth();
+  const { server } = useMarket();
   const house = goal.house!;
   const levels = useMemo(() => houseLevelStates(goal), [goal]);
   const resale = useMemo(() => houseResale(rows, house.num, house.type), [rows, house.num, house.type]);
   const gos = useMemo(() => findRealty(house.num, house.type)?.gosPrice ?? null, [house.num, house.type]);
   const [val, setVal] = useState(house.buyPrice ? String(house.buyPrice) : '');
   useEffect(() => setVal(house.buyPrice ? String(house.buyPrice) : ''), [house.buyPrice]);
-  const diff = house.buyPrice != null && resale?.avg != null ? resale.avg - house.buyPrice : null;
+
+  // Цена «сейчас» только если есть живые объявления; иначе — последняя из истории.
+  const currentAvg = resale?.avg && resale.avg > 0 ? resale.avg : null;
+  const [last, setLast] = useState<{ avg: number; daysAgo: number } | null>(null);
+  useEffect(() => {
+    if (currentAvg != null) {
+      setLast(null);
+      return;
+    }
+    let alive = true;
+    api
+      .getHistory(server, 'houses', String(house.num))
+      .then(({ points }) => {
+        if (!alive) return;
+        const priced = points.filter((p) => p.avg != null && p.avg > 0);
+        if (!priced.length) return setLast(null);
+        const lastP = priced.reduce((a, b) => (new Date(a.at) > new Date(b.at) ? a : b));
+        const daysAgo = Math.max(0, Math.round((Date.now() - new Date(lastP.at).getTime()) / 86_400_000));
+        setLast({ avg: lastP.avg!, daysAgo });
+      })
+      .catch(() => setLast(null));
+    return () => {
+      alive = false;
+    };
+  }, [api, server, house.num, currentAvg]);
+  const price = currentAvg ?? last?.avg ?? null;
+
+  // Вложено в улучшения = собранные материалы по текущим ценам + оплаченные взносы.
+  const investedMaterials = useMemo(
+    () => result.items.reduce((s, it) => s + Math.max(0, it.have) * (it.unit ?? it.market ?? 0), 0),
+    [result],
+  );
+  const paidFees = useMemo(
+    () => (goal.fees ?? []).filter((f) => f.paid).reduce((s, f) => s + f.money, 0),
+    [goal.fees],
+  );
+  const invested = investedMaterials + paidFees;
+  const buy = house.buyPrice ?? 0;
+  const estimate = buy + invested;
+
+  const marketNote =
+    price != null
+      ? `~${shortMoney(price)}${currentAvg == null && last != null ? ` (посл. цена ${last.daysAgo} дн. назад, сейчас нет объявлений)` : ''}`
+      : 'цены нет в данных';
 
   return (
     <View style={styles.houseCard}>
@@ -350,34 +397,32 @@ function HouseSummary({
           </View>
         </View>
         <View style={styles.houseBox}>
-          <Text style={styles.houseLabel}>Продать сейчас ~</Text>
+          <Text style={styles.houseLabel}>Вложено в улучшения</Text>
           <Text style={styles.resale} numberOfLines={1} adjustsFontSizeToFit>
-            {resale?.avg != null ? money(resale.avg) : '—'}
+            {money(invested)}
           </Text>
           <Text style={styles.houseSub}>
-            {resale?.min != null ? `${shortMoney(resale.min)}–${shortMoney(resale.max ?? 0)} · рынок` : 'нет в рынке'}
+            матер. {shortMoney(investedMaterials)} + взносы {shortMoney(paidFees)}
           </Text>
         </View>
       </View>
 
       <View style={styles.houseRow}>
-        <View style={styles.houseBox}>
-          <Text style={styles.houseLabel}>Разница с покупкой</Text>
-          {diff != null ? (
-            <Text style={[styles.resale, { color: diff >= 0 ? theme.green : theme.red }]} numberOfLines={1} adjustsFontSizeToFit>
-              {diff > 0 ? '+' : ''}
-              {money(diff)}
-            </Text>
-          ) : (
-            <Text style={[styles.resale, { color: theme.muted }]}>—</Text>
-          )}
+        <View style={[styles.houseBox, styles.estimateBox]}>
+          <Text style={styles.houseLabel}>≈ Оценка стоимости</Text>
+          <Text style={[styles.resale, { color: theme.green }]} numberOfLines={1} adjustsFontSizeToFit>
+            {money(estimate)}
+          </Text>
+          <Text style={styles.houseSub}>
+            купил {shortMoney(buy)} + улучшения {shortMoney(invested)}
+          </Text>
         </View>
       </View>
 
       <Text style={styles.houseNote}>
-        «Продать сейчас» — цена у игроков (перепродажа)
-        {gos != null ? ` · гос-цена ${money(gos)} только у государства` : ''}. Недоделанный уходит ближе к нижней
-        границе.
+        Оценка = вложено (покупка + улучшения по галкам, материалы по текущим ценам). На рынке похожие #
+        {house.num} продают {marketNote}
+        {gos != null ? ` · гос-цена ${money(gos)} только у государства` : ''}. Реальная цена — по договорённости.
       </Text>
     </View>
   );
@@ -763,6 +808,7 @@ const styles = StyleSheet.create({
   lvlChipText: { color: theme.muted, fontSize: 11 },
   houseRow: { flexDirection: 'row', gap: 8 },
   houseBox: { flex: 1, backgroundColor: theme.bg, borderRadius: 10, padding: 10 },
+  estimateBox: { borderWidth: 1, borderColor: theme.green + '40', backgroundColor: theme.green + '0d' },
   houseLabel: { color: theme.muted, fontSize: 10, textTransform: 'uppercase' },
   resale: { color: theme.green, fontSize: 17, fontWeight: '800', marginTop: 2 },
   houseSub: { color: theme.muted, fontSize: 10, marginTop: 2 },
