@@ -1,7 +1,23 @@
 import bcrypt from 'bcryptjs';
 import { SignJWT, jwtVerify } from 'jose';
 
-const secret = new TextEncoder().encode(process.env.JWT_SECRET ?? 'dev-secret-change-me');
+/**
+ * Секрет для подписи JWT. В проде обязателен (иначе рестарт со случайным/другим
+ * секретом разлогинивает всех). Локально — стабильный дефолт, одинаковый при любом
+ * способе запуска, чтобы токен переживал перезапуск API.
+ */
+function resolveSecret(): string {
+  const s = process.env.JWT_SECRET;
+  if (s) return s;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'JWT_SECRET не задан. В проде он обязателен — без него токены не переживут рестарт и всех разлогинит.',
+    );
+  }
+  return 'local-dev-secret';
+}
+
+const secret = new TextEncoder().encode(resolveSecret());
 const ALG = 'HS256';
 
 export function hashPassword(password: string): Promise<string> {

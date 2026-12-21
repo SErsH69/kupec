@@ -24,6 +24,8 @@ const SEEN_KEY = 'kupec.changelog.seen';
 export function AppShell() {
   const { ready, server, setServer, importedPaths, loadServerRows, alertCount } = useStore();
   const { user, logout, api, profileName } = useAuth();
+  // Имя аккаунта для сайдбара: заданное имя, иначе часть e-mail до @ (не весь адрес).
+  const accountName = user ? profileName?.trim() || user.email.split('@')[0] || user.email : '';
   const [active, setActive] = useState('overview');
   const [importOpen, setImportOpen] = useState(false);
 
@@ -170,10 +172,10 @@ export function AppShell() {
               className="flex items-center gap-2 rounded-lg border border-line bg-surface-2/40 px-2.5 py-2 text-left hover:bg-surface-2"
             >
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/20 text-sm font-bold text-accent">
-                {(profileName || user.email)[0]?.toUpperCase()}
+                {accountName[0]?.toUpperCase()}
               </div>
               <span className="min-w-0 flex-1 truncate text-sm" title={user.email}>
-                {profileName || user.email}
+                {accountName}
               </span>
               <span className="shrink-0 text-muted">⚙</span>
             </button>

@@ -113,7 +113,7 @@ function ProfileCard({ email, api }: { email: string; api: ReturnType<typeof use
         </div>
         {msg && <div className="mt-1.5 text-xs text-muted">{msg}</div>}
         <div className="mt-1.5 text-[11px] text-muted">
-          Если пусто — показываем почту. Имя хранится в аккаунте и синхронизируется между устройствами.
+          Если пусто — показываем часть почты до @. Имя хранится в аккаунте и синхронизируется между устройствами.
         </div>
       </div>
     </Card>

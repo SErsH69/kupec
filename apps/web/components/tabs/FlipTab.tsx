@@ -47,6 +47,19 @@ export function FlipTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      <Card className="border-accent/30 bg-accent/5 p-3 text-xs leading-relaxed text-muted">
+        Как читать: <b className="text-txt">Бери ≤</b> — почём покупать (дно, но не глубже −40% от
+        средней), <b className="text-txt">Продай</b> — средняя цена рынка, <b className="text-green">Навар</b> —
+        прибыль с 1 шт, <b className="text-txt">В день</b> — сколько раскупают (ликвидность),{' '}
+        <b className="text-txt">Рейтинг</b> = ликвидность × навар (что сверху — то и бери). Впиши{' '}
+        <b className="text-txt">бюджет</b> — план подберёт, во что вложить и сколько навара выйдет.
+        <br />
+        Цены — за <b className="text-txt">последние ~30 дней</b> (окно публичного API Majestic), «в
+        день» = продажи ÷ 30. Чтобы обновить до актуальных — жми{' '}
+        <b className="text-txt">«С сервера»</b>. Только предметы: машины и недвижимость тут не
+        показываем (их цена зависит от тюнинга/конфига — для них вкладки «RL авто» и «Недвижимость»).
+      </Card>
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Лотов для перекупа" value={flips.length} />
         <Card className="p-4">
