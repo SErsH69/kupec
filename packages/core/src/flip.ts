@@ -50,6 +50,11 @@ export function computeFlip(rows: MarketRow[], opts: FlipOptions = {}): FlipRow[
   return rows
     .filter(
       (r) =>
+        // Только предметы. Транспорт и недвижимость сюда не берём: одна модель
+        // машины бывает в стоке и в полном тюнинге/обвесе под одним именем —
+        // min это сток, max это тюнинг, «перекуп по дну» = фейковый навар.
+        // API их не различает. Для машин есть «RL авто», для домов — «Недвижимость».
+        (r._path == null || r._path === 'items') &&
         r.min != null &&
         r.avg != null &&
         r.avg > r.min &&

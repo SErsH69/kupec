@@ -26,6 +26,16 @@ describe('computeFlip', () => {
     expect(r!.roi).toBeCloseTo(25, 5);
   });
 
+  it('исключает транспорт и недвижимость (тюнинг/конфиг искажают цену)', () => {
+    const rows = [
+      row({ id: 1, avg: 1000, min: 800, sold: 10, _path: 'items' }),
+      row({ id: 2, avg: 12_000_000, min: 5_000_000, sold: 10, _path: 'vehicles' }),
+      row({ id: 3, avg: 7_000_000, min: 4_000_000, sold: 10, _path: 'houses' }),
+    ];
+    const out = computeFlip(rows);
+    expect(out.map((r) => r.id)).toEqual([1]);
+  });
+
   it('deal не глубже −40% от средней', () => {
     // avg=1000, min=200 -> deal = max(200, 600) = 600
     const [r] = computeFlip([row({ avg: 1000, min: 200, sold: 10 })]);
