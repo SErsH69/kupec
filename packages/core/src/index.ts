@@ -16,6 +16,7 @@ export * from './farm';
 export * from './vehicles';
 export * from './journal';
 export * from './gov';
+export * from './contraband';
 export * from './goals';
 export * from './upgrades';
 export * from './alerts';

@@ -11,6 +11,7 @@ import vehiclesJson from './vehicles.json';
 import classifiersJson from './classifiers.json';
 import upgradesJson from './house-upgrades.json';
 import realtiesJson from './realties.json';
+import contrabandJson from './contraband.json';
 
 /** Рецепт мастерской. */
 export interface Recipe {
@@ -166,3 +167,45 @@ function unpackRealties(lines: string[]): Realty[] {
 }
 
 export const REALTIES: Realty[] = unpackRealties((realtiesJson as { packed: string[] }).packed);
+
+/* ---------------- контрабанда (снимок Fletcher Wiki) ---------------- */
+
+/** Категория предмета контрабанды. */
+export type ContrabandCategory = 'industrial' | 'mechanical' | 'chemical';
+
+/** Точка спавна контрабанды на карте. */
+export interface ContrabandLocation {
+  name: string;
+  type?: ContrabandCategory;
+  x: number;
+  y: number;
+}
+
+/** Группа зон с расписанием спавна. */
+export interface ContrabandGroup {
+  title: string;
+  subtitle?: string;
+  /** Время спавна HH:MM (мск-игровое). */
+  spawnTimes: string[];
+  locations: ContrabandLocation[];
+}
+
+/** Предмет, который можно найти в контрабанде (id = id предмета в маркете). */
+export interface ContrabandItemRef {
+  id: number;
+  title: string;
+}
+
+/** Раздел контрабанды: схрон или поставка. */
+export interface ContrabandSection {
+  key: string;
+  kind: 'stash' | 'delivery';
+  title: string;
+  nightNote?: string;
+  groups: ContrabandGroup[];
+  items: Record<ContrabandCategory, ContrabandItemRef[]>;
+}
+
+export const CONTRABAND: ContrabandSection[] = (
+  contrabandJson as { sections: ContrabandSection[] }
+).sections;

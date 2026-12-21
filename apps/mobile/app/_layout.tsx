@@ -69,6 +69,7 @@ export default function RootLayout() {
               <Tabs.Screen name="rl" options={{ title: 'RL авто', href: null }} />
               <Tabs.Screen name="changelog" options={{ title: '🎉 Что нового', href: null }} />
               <Tabs.Screen name="farm" options={{ title: 'Что фармить', href: null }} />
+              <Tabs.Screen name="contraband" options={{ title: 'Контрабанда', href: null }} />
               <Tabs.Screen name="realty" options={{ title: 'Недвижимость', href: null }} />
             </Tabs>
           </JournalProvider>
