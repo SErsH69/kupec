@@ -385,6 +385,34 @@ export async function deleteTrade(sql: Sql, userId: string, id: string): Promise
   await sql`delete from trades where id = ${id} and user_id = ${userId}`;
 }
 
+/* ---------------- цели (проекты прокачки) ---------------- */
+
+/** Все цели пользователя (как сохранённые jsonb-объекты). */
+export async function listGoals(sql: Sql, userId: string): Promise<unknown[]> {
+  const rows = await sql<{ data: unknown }[]>`
+    select data from goals where user_id = ${userId} order by updated_at
+  `;
+  return rows.map((r) => r.data);
+}
+
+/** Создать/обновить цель целиком. */
+export async function upsertGoal(
+  sql: Sql,
+  userId: string,
+  id: string,
+  data: Record<string, unknown>,
+): Promise<void> {
+  const json = sql.json(data as never);
+  await sql`
+    insert into goals (user_id, id, data) values (${userId}, ${id}, ${json})
+    on conflict (user_id, id) do update set data = ${json}, updated_at = now()
+  `;
+}
+
+export async function deleteGoal(sql: Sql, userId: string, id: string): Promise<void> {
+  await sql`delete from goals where user_id = ${userId} and id = ${id}`;
+}
+
 /* ---------------- настройки аккаунта ---------------- */
 
 /** Произвольные настройки пользователя (имя, дефолтный сервер и т.п.). */

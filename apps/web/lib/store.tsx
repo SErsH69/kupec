@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -24,6 +25,7 @@ import {
   type Snapshot,
 } from '@kupec/core';
 import { track } from './analytics';
+import { useAuth } from './auth';
 
 type ServerData = Partial<Record<MarketPath, MarketRow[]>>;
 
@@ -115,8 +117,14 @@ function todayStr(): string {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const { api, user } = useAuth();
   const [state, setState] = useState<StoreState>(EMPTY);
   const [ready, setReady] = useState(false);
+
+  // Синхрон Целей с аккаунтом (как журнал): при входе — подтянуть серверные и
+  // мигрировать локальные; потом сохранять изменения на сервер.
+  const goalsSynced = useRef(false);
+  const lastGoals = useRef<Map<string, string>>(new Map()); // id -> JSON последнего синка
 
   // Гидрация из localStorage после монтирования (без SSR-рассинхрона).
   useEffect(() => {
@@ -128,6 +136,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     setReady(true);
   }, []);
+
+  // Вход/выход: загрузить цели аккаунта + мигрировать локальные.
+  useEffect(() => {
+    if (!user) {
+      goalsSynced.current = false;
+      lastGoals.current = new Map();
+      return;
+    }
+    let alive = true;
+    api
+      .listGoals()
+      .then((accountGoals) => {
+        if (!alive) return;
+        setState((p) => {
+          const accIds = new Set(accountGoals.map((g) => g.id));
+          const localOnly = p.goals.filter((g) => !accIds.has(g.id));
+          localOnly.forEach((g) => api.saveGoal(g).catch(() => {})); // миграция локальных вверх
+          const merged = [...accountGoals, ...localOnly];
+          lastGoals.current = new Map(merged.map((g) => [g.id, JSON.stringify(g)]));
+          goalsSynced.current = true;
+          return { ...p, goals: merged };
+        });
+      })
+      .catch(() => {
+        /* офлайн/ошибка — остаёмся на localStorage */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user, api]);
+
+  // Изменения целей → на сервер (upsert изменённых, delete удалённых).
+  useEffect(() => {
+    if (!goalsSynced.current) return;
+    const cur = new Map(state.goals.map((g) => [g.id, JSON.stringify(g)]));
+    for (const [id, json] of cur) {
+      if (lastGoals.current.get(id) !== json) api.saveGoal(JSON.parse(json)).catch(() => {});
+    }
+    for (const id of lastGoals.current.keys()) {
+      if (!cur.has(id)) api.deleteGoal(id).catch(() => {});
+    }
+    lastGoals.current = cur;
+  }, [state.goals, api]);
 
   useEffect(() => {
     if (!ready) return;

@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -67,7 +68,7 @@ const FAV_KEY = 'kupec.favorites.v1';
 const GOALS_KEY = 'kupec.goals.v1';
 
 export function MarketProvider({ children }: { children: ReactNode }) {
-  const { api } = useAuth();
+  const { api, user } = useAuth();
   const [rows, setRows] = useState<MarketRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadPct, setLoadPct] = useState<number | null>(null);
@@ -119,6 +120,49 @@ export function MarketProvider({ children }: { children: ReactNode }) {
     if (!goalsReady) return;
     AsyncStorage.setItem(GOALS_KEY, JSON.stringify(goals)).catch(() => {});
   }, [goals, goalsReady]);
+
+  // Синхрон Целей с аккаунтом (как журнал).
+  const goalsSynced = useRef(false);
+  const lastGoals = useRef<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    if (!user) {
+      goalsSynced.current = false;
+      lastGoals.current = new Map();
+      return;
+    }
+    let alive = true;
+    api
+      .listGoals()
+      .then((accountGoals) => {
+        if (!alive) return;
+        setGoals((prev) => {
+          const accIds = new Set(accountGoals.map((g) => g.id));
+          const localOnly = prev.filter((g) => !accIds.has(g.id));
+          localOnly.forEach((g) => api.saveGoal(g).catch(() => {}));
+          const merged = [...accountGoals, ...localOnly];
+          lastGoals.current = new Map(merged.map((g) => [g.id, JSON.stringify(g)]));
+          goalsSynced.current = true;
+          return merged;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [user, api]);
+
+  useEffect(() => {
+    if (!goalsSynced.current) return;
+    const cur = new Map(goals.map((g) => [g.id, JSON.stringify(g)]));
+    for (const [id, json] of cur) {
+      if (lastGoals.current.get(id) !== json) api.saveGoal(JSON.parse(json)).catch(() => {});
+    }
+    for (const id of lastGoals.current.keys()) {
+      if (!cur.has(id)) api.deleteGoal(id).catch(() => {});
+    }
+    lastGoals.current = cur;
+  }, [goals, api]);
 
   const addGoal = useCallback((name: string) => {
     setGoals((prev) => [

@@ -7,6 +7,9 @@ import {
   createGroup,
   createUser,
   deleteTrade,
+  listGoals,
+  upsertGoal,
+  deleteGoal,
   findUserByEmail,
   findUserById,
   getSettings,
@@ -168,6 +171,21 @@ export function createApp(sql: Sql) {
 
   app.delete('/v1/trades/:id', auth, async (c) => {
     await deleteTrade(sql, c.get('userId'), c.req.param('id')!);
+    return c.json({ ok: true });
+  });
+
+  // --- цели (проекты прокачки) ---
+  app.get('/v1/goals', auth, async (c) => c.json({ goals: await listGoals(sql, c.get('userId')) }));
+
+  app.put('/v1/goals/:id', auth, async (c) => {
+    const goal = await c.req.json().catch(() => null);
+    if (!goal || typeof goal !== 'object') return c.json({ error: 'ожидается объект цели' }, 400);
+    await upsertGoal(sql, c.get('userId'), c.req.param('id')!, goal);
+    return c.json({ ok: true });
+  });
+
+  app.delete('/v1/goals/:id', auth, async (c) => {
+    await deleteGoal(sql, c.get('userId'), c.req.param('id')!);
     return c.json({ ok: true });
   });
 

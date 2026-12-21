@@ -1,4 +1,4 @@
-import type { MarketRow, Trade } from '@kupec/core';
+import type { Goal, MarketRow, Trade } from '@kupec/core';
 
 /**
  * Клиент API kupec — общий для веба и мобилки. Использует глобальный `fetch`
@@ -160,6 +160,11 @@ export function createApi(baseUrl: string, getToken: () => string | null) {
     closeTrade: (id: string, sell: number) =>
       req<{ ok: true }>(`/v1/trades/${id}/close`, { method: 'POST', body: JSON.stringify({ sell }) }),
     deleteTrade: (id: string) => req<{ ok: true }>(`/v1/trades/${id}`, { method: 'DELETE' }),
+    // --- цели (проекты прокачки) ---
+    listGoals: async () => (await req<{ goals: Goal[] }>('/v1/goals')).goals,
+    saveGoal: (goal: Goal) =>
+      req<{ ok: true }>(`/v1/goals/${goal.id}`, { method: 'PUT', body: JSON.stringify(goal) }),
+    deleteGoal: (id: string) => req<{ ok: true }>(`/v1/goals/${id}`, { method: 'DELETE' }),
 
     /** Группа (общий журнал семьи/банды). */
     getGroup: () => req<GroupInfo>('/v1/group'),
