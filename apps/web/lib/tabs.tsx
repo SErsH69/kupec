@@ -84,7 +84,7 @@ export const TABS: TabDef[] = [
   { key: 'gov', label: 'Гос-цены', icon: '🏛️', Component: GovTab },
   { key: 'realty', label: 'Недвижимость', icon: '🏠', Component: RealtyTab },
   // Личное — данные пользователя, отделены в меню. Требуют входа (промо для гостей).
-  { key: 'goals', label: 'Цели', icon: '🎯', Component: GoalsTab, needsData: true, needsAuth: true, group: 'personal', Promo: GoalsPromo },
+  { key: 'goals', label: 'Цели', icon: '🎯', Component: GoalsTab, needsAuth: true, group: 'personal', Promo: GoalsPromo },
   { key: 'journal', label: 'Журнал сделок', icon: '📒', Component: JournalTab, needsAuth: true, group: 'personal', Promo: JournalPromo },
   // Кабинет — доступен через блок аккаунта внизу, не в списке навигации.
   { key: 'account', label: 'Кабинет', icon: '⚙️', Component: AccountTab, needsAuth: true, group: 'personal', hidden: true },
