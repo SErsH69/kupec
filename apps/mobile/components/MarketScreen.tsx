@@ -21,12 +21,14 @@ export function MarketScreen<T>({
   /** Блок над списком (напр. карточки «с чего начать»); скроллится вместе. */
   header?: ReactNode;
 }) {
-  const { server, loading, error, loaded, load } = useMarket();
+  const { server, loading, loadPct, error, loaded, load } = useMarket();
 
   return (
     <View style={styles.container}>
-      <Pressable style={styles.btn} onPress={load}>
-        <Text style={styles.btnText}>🔄 Загрузить с сервера ({server})</Text>
+      <Pressable style={[styles.btn, loading && { opacity: 0.6 }]} onPress={load} disabled={loading}>
+        <Text style={styles.btnText}>
+          {loading ? `⏳ Загрузка ${loadPct ?? 0}%` : `🔄 Загрузить с сервера (${server})`}
+        </Text>
       </Pressable>
 
       {loading && <ActivityIndicator color={theme.accent} style={{ marginTop: 24 }} />}

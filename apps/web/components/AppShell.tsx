@@ -45,6 +45,7 @@ export function AppShell() {
   const [authOpen, setAuthOpen] = useState(false);
   const [legal, setLegal] = useState<LegalTab | null>(null);
   const [loadingSrv, setLoadingSrv] = useState(false);
+  const [loadPct, setLoadPct] = useState<number | null>(null);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [seenVersion, setSeenVersion] = useState(APP_VERSION); // до гидрации не мигаем точкой
 
@@ -69,20 +70,37 @@ export function AppShell() {
 
   const loadFromServer = async () => {
     setLoadingSrv(true);
+    setLoadPct(0);
     try {
-      // Опрашиваем выбранный сервер вживую (сервер → БД → сюда).
-      const { rows } = await api.refresh(server);
+      // По разделам — чтобы показывать реальный процент опроса.
+      const paths = await api.refreshPaths().then((r) => r.paths).catch(() => [
+        'items',
+        'vehicles',
+        'houses',
+        'apartments',
+      ]);
+      for (let i = 0; i < paths.length; i++) {
+        await api.refreshPath(server, paths[i]!).catch(() => {});
+        setLoadPct(Math.round(((i + 1) / paths.length) * 100));
+      }
+      const { rows } = await api.getMarket(server);
       loadServerRows(server, rows);
     } catch {
-      // Фолбэк: показать, что уже лежит в БД.
+      // Фолбэк: единый refresh, затем то, что уже в БД.
       try {
-        const { rows } = await api.getMarket(server);
+        const { rows } = await api.refresh(server);
         loadServerRows(server, rows);
       } catch {
-        /* ignore — сервер может быть недоступен */
+        try {
+          const { rows } = await api.getMarket(server);
+          loadServerRows(server, rows);
+        } catch {
+          /* ignore — сервер может быть недоступен */
+        }
       }
     } finally {
       setLoadingSrv(false);
+      setLoadPct(null);
     }
   };
 
@@ -220,7 +238,7 @@ export function AppShell() {
               title="Загрузить актуальные данные с сервера kupec"
               className="rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface-2 disabled:opacity-50"
             >
-              {loadingSrv ? '…' : '🔄 С сервера'}
+              {loadingSrv ? `⏳ ${loadPct ?? 0}%` : '🔄 С сервера'}
             </button>
             <button
               onClick={() => setImportOpen(true)}

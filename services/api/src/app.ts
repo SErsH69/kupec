@@ -80,6 +80,19 @@ export function createApp(sql: Sql) {
     return c.json({ server, rows, polled: results.length - failed.length, failed: failed.length });
   });
 
+  // Список разделов опроса — чтобы клиент знал, сколько шагов (для прогресса).
+  app.get('/v1/refresh-paths', (c) => c.json({ paths: REFRESH_PATHS }));
+
+  // Опросить ОДИН раздел — клиент вызывает по очереди и показывает процент.
+  app.post('/v1/refresh/:server/:path', async (c) => {
+    const server = c.req.param('server');
+    const path = c.req.param('path') as MarketPath;
+    if (!isServerId(server)) return c.json({ error: 'неизвестный сервер' }, 400);
+    if (!REFRESH_PATHS.includes(path)) return c.json({ error: 'неизвестный раздел' }, 400);
+    const r = await pollPath(sql, majestic, server, path);
+    return c.json({ server, path, ok: r.ok });
+  });
+
   // --- авторизация ---
   app.post('/v1/auth/register', async (c) => {
     const { email, password } = await c.req.json().catch(() => ({}));

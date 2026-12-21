@@ -141,6 +141,11 @@ export function createApi(baseUrl: string, getToken: () => string | null) {
     getMarket: (server: string) => req<{ rows: MarketRow[] }>(`/v1/market/${server}`),
     /** Опросить сервер вживую (сервер → БД) и вернуть свежие строки. */
     refresh: (server: string) => req<{ rows: MarketRow[] }>(`/v1/refresh/${server}`, { method: 'POST' }),
+    /** Список разделов опроса — чтобы клиент знал число шагов для прогресса. */
+    refreshPaths: () => req<{ paths: string[] }>(`/v1/refresh-paths`),
+    /** Опросить один раздел (для пошагового прогресса загрузки). */
+    refreshPath: (server: string, path: string) =>
+      req<{ server: string; path: string; ok: boolean }>(`/v1/refresh/${server}/${path}`, { method: 'POST' }),
     /** История цены предмета из наших снимков (глубже 30-дневного окна API). */
     getHistory: (server: string, path: string, id: string) =>
       req<{ points: HistoryPoint[] }>(`/v1/history/${server}/${path}/${id}`),

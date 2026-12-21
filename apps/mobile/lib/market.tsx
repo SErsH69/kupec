@@ -34,6 +34,8 @@ interface MarketContextValue {
   rows: MarketRow[];
   items: MarketRow[];
   loading: boolean;
+  /** Процент загрузки при опросе сервера (0–100), либо null. */
+  loadPct: number | null;
   error: string | null;
   loaded: boolean;
   load: () => Promise<void>;
@@ -68,6 +70,7 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   const { api } = useAuth();
   const [rows, setRows] = useState<MarketRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadPct, setLoadPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -194,16 +197,34 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setLoadPct(0);
     try {
-      // Опрашиваем сервер вживую (сервер → БД → сюда).
-      const r = await api.refresh(SERVER).catch(() => api.getMarket(SERVER));
+      // По разделам — чтобы показывать реальный процент опроса.
+      const paths = await api
+        .refreshPaths()
+        .then((r) => r.paths)
+        .catch(() => ['items', 'vehicles', 'houses', 'apartments']);
+      for (let i = 0; i < paths.length; i++) {
+        await api.refreshPath(SERVER, paths[i]!).catch(() => {});
+        setLoadPct(Math.round(((i + 1) / paths.length) * 100));
+      }
+      const r = await api.getMarket(SERVER);
       setRows(r.rows);
       setLoaded(true);
       AsyncStorage.setItem(MARKET_KEY, JSON.stringify(r.rows)).catch(() => {});
     } catch {
-      setError('Не удалось загрузить. Запущен ли API?');
+      // Фолбэк: единый refresh.
+      try {
+        const r = await api.refresh(SERVER).catch(() => api.getMarket(SERVER));
+        setRows(r.rows);
+        setLoaded(true);
+        AsyncStorage.setItem(MARKET_KEY, JSON.stringify(r.rows)).catch(() => {});
+      } catch {
+        setError('Не удалось загрузить. Запущен ли API?');
+      }
     } finally {
       setLoading(false);
+      setLoadPct(null);
     }
   }, [api]);
 
@@ -237,6 +258,7 @@ export function MarketProvider({ children }: { children: ReactNode }) {
         rows,
         items,
         loading,
+        loadPct,
         error,
         loaded,
         load,
