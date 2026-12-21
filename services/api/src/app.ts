@@ -1,6 +1,6 @@
 import { Hono, type Context, type Next } from 'hono';
 import { cors } from 'hono/cors';
-import { enrich, isServerId, SERVERS, type MarketPath } from '@kupec/core';
+import { computeMovers, enrich, isServerId, SERVERS, type MarketPath } from '@kupec/core';
 import {
   addTrade,
   closeTrade,
@@ -10,6 +10,7 @@ import {
   listGoals,
   upsertGoal,
   deleteGoal,
+  moversPrices,
   findUserByEmail,
   findUserById,
   getSettings,
@@ -57,6 +58,27 @@ export function createApp(sql: Sql) {
   app.get('/v1/market/:server/:path', async (c) => {
     const rows = (await latestRows(sql, c.req.param('server'), c.req.param('path') as MarketPath)).map(enrich);
     return c.json({ server: c.req.param('server'), path: c.req.param('path'), rows });
+  });
+
+  // Движения цен (подорожало/подешевело) из накопленной истории — работает сразу,
+  // не требует 2 ручных импортов, как клиентские снимки.
+  app.get('/v1/movers/:server', async (c) => {
+    const server = c.req.param('server');
+    if (!isServerId(server)) return c.json({ error: 'неизвестный сервер' }, 400);
+    const days = Math.min(90, Math.max(1, Number(c.req.query('days')) || 14));
+    const price = await moversPrices(sql, server, days);
+    const prev: Record<string, number> = {};
+    const cur: Record<string, number> = {};
+    for (const r of price) {
+      const k = `${r.path}:${r.item_id}`;
+      if (r.prev > 0) prev[k] = Number(r.prev);
+      if (r.cur > 0) cur[k] = Number(r.cur);
+    }
+    const { up, down } = computeMovers([
+      { d: 'prev', p: prev },
+      { d: 'cur', p: cur },
+    ]);
+    return c.json({ up, down });
   });
 
   // История цены предмета из наших снимков — окна 30 дней публичного API тут нет.

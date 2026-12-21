@@ -413,6 +413,42 @@ export async function deleteGoal(sql: Sql, userId: string, id: string): Promise<
   await sql`delete from goals where user_id = ${userId} and id = ${id}`;
 }
 
+/* ---------------- движения цен (из накопленной истории) ---------------- */
+
+export interface MoverPriceRow {
+  path: string;
+  item_id: string;
+  cur: number;
+  prev: number;
+}
+
+/**
+ * Для каждого товара — последняя цена и цена из самого раннего снимка в окне
+ * (по умолчанию 7 дней). На их основе считаются «движения» (core computeMovers).
+ */
+export async function moversPrices(
+  sql: Sql,
+  server: string,
+  days = 7,
+): Promise<MoverPriceRow[]> {
+  return sql<MoverPriceRow[]>`
+    with ranked as (
+      select path, item_id, avg,
+        row_number() over (partition by path, item_id order by polled_at desc) as rnd,
+        row_number() over (partition by path, item_id order by polled_at asc) as rna
+      from market_snapshots
+      where server_id = ${server}
+        and polled_at > now() - make_interval(days => ${days})
+        and avg > 0
+    )
+    select path, item_id,
+      max(avg) filter (where rnd = 1) as cur,
+      max(avg) filter (where rna = 1) as prev
+    from ranked
+    group by path, item_id
+  `;
+}
+
 /* ---------------- настройки аккаунта ---------------- */
 
 /** Произвольные настройки пользователя (имя, дефолтный сервер и т.п.). */

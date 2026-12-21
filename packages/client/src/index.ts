@@ -1,4 +1,4 @@
-import type { Goal, MarketRow, Trade } from '@kupec/core';
+import type { Goal, MarketRow, Mover, Trade } from '@kupec/core';
 
 /**
  * Клиент API kupec — общий для веба и мобилки. Использует глобальный `fetch`
@@ -149,6 +149,8 @@ export function createApi(baseUrl: string, getToken: () => string | null) {
     /** История цены предмета из наших снимков (глубже 30-дневного окна API). */
     getHistory: (server: string, path: string, id: string) =>
       req<{ points: HistoryPoint[] }>(`/v1/history/${server}/${path}/${id}`),
+    /** Движения цен (подорожало/подешевело) из серверной истории. */
+    getMovers: (server: string) => req<{ up: Mover[]; down: Mover[] }>(`/v1/movers/${server}`),
     listTrades: async () => (await req<{ trades: ServerTrade[] }>('/v1/trades')).trades.map(toTrade),
     addTrade: async (t: TradeInput) =>
       toTrade((await req<{ trade: ServerTrade }>('/v1/trades', { method: 'POST', body: JSON.stringify(t) })).trade),

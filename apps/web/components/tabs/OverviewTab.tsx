@@ -122,7 +122,8 @@ export function OverviewTab() {
   const dish = useMemo(
     () =>
       computeKitchen(items)
-        .filter((r) => r.perHour != null && r.perHour > 0 && r.ingCost <= cap)
+        // (r.perDay ?? 0) > 0 — не советовать блюдо, которое никто не покупает (спрос 0/день).
+        .filter((r) => r.perHour != null && r.perHour > 0 && (r.perDay ?? 0) > 0 && r.ingCost <= cap)
         .sort((a, b) => (b.perHour ?? 0) - (a.perHour ?? 0))[0],
     [items, cap],
   );

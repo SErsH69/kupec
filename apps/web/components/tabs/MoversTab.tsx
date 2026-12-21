@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo } from 'react';
-import { computeMovers, money, type MarketRow, type Mover } from '@kupec/core';
+import { useEffect, useMemo, useState } from 'react';
+import { money, type MarketRow, type Mover } from '@kupec/core';
 import { useStore } from '../../lib/store';
+import { useAuth } from '../../lib/auth';
 import { Card } from '../ui';
 
 function nameMap(rows: MarketRow[]): Record<string, string> {
@@ -43,15 +44,34 @@ function MoverList({ title, movers, names }: { title: string; movers: Mover[]; n
 }
 
 export function MoversTab() {
-  const { rows, history } = useStore();
+  const { rows, server } = useStore();
+  const { api } = useAuth();
   const names = useMemo(() => nameMap(rows), [rows]);
-  const { up, down } = useMemo(() => computeMovers(history), [history]);
+  const [data, setData] = useState<{ up: Mover[]; down: Mover[] } | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  if (history.length < 2) {
+  // Движения считаются на сервере из накопленной истории цен (market_snapshots).
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    api
+      .getMovers(server)
+      .then((d) => alive && setData(d))
+      .catch(() => alive && setData({ up: [], down: [] }))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [api, server]);
+
+  if (loading) return <Card className="p-8 text-center text-sm text-muted">Загрузка движений…</Card>;
+
+  const { up = [], down = [] } = data ?? {};
+  if (up.length === 0 && down.length === 0) {
     return (
       <Card className="p-8 text-center text-sm text-muted">
-        Нужно ≥2 снимка данных. История цен копится автоматически при каждом импорте — импортируй
-        данные сегодня и ещё раз позже (в другой день). Сейчас снимков: {history.length}.
+        Пока мало истории для движений. Цены копятся на сервере при каждом обновлении («С сервера») —
+        загляни позже, когда наберётся несколько снимков.
       </Card>
     );
   }
