@@ -17,6 +17,7 @@ export * from './vehicles';
 export * from './journal';
 export * from './gov';
 export * from './contraband';
+export * from './robbery';
 export * from './goals';
 export * from './upgrades';
 export * from './alerts';

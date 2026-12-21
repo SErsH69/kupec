@@ -7,6 +7,7 @@ import { KitchenTab } from '../components/tabs/KitchenTab';
 import { MoversTab } from '../components/tabs/MoversTab';
 import { FarmTab } from '../components/tabs/FarmTab';
 import { ContrabandTab } from '../components/tabs/ContrabandTab';
+import { RobberyTab } from '../components/tabs/RobberyTab';
 import { RLTab } from '../components/tabs/RLTab';
 import { GovTab } from '../components/tabs/GovTab';
 import { RealtyTab } from '../components/tabs/RealtyTab';
@@ -81,6 +82,7 @@ export const TABS: TabDef[] = [
   { key: 'kitchen', label: 'Кухня', icon: '🍳', Component: KitchenTab, needsData: true },
   { key: 'farm', label: 'Что фармить', icon: '🌾', Component: FarmTab, needsData: true },
   { key: 'contraband', label: 'Контрабанда', icon: '🚬', Component: ContrabandTab },
+  { key: 'robbery', label: 'Ограбление домов', icon: '🏚️', Component: RobberyTab },
   { key: 'movers', label: 'Движения', icon: '📈', Component: MoversTab, needsData: true },
   { key: 'rlcars', label: 'RL авто', icon: '🏎️', Component: RLTab, needsData: true },
   { key: 'gov', label: 'Гос-цены', icon: '🏛️', Component: GovTab },

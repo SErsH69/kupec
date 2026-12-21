@@ -12,6 +12,7 @@ import classifiersJson from './classifiers.json';
 import upgradesJson from './house-upgrades.json';
 import realtiesJson from './realties.json';
 import contrabandJson from './contraband.json';
+import robberyJson from './robbery.json';
 
 /** Рецепт мастерской. */
 export interface Recipe {
@@ -209,3 +210,21 @@ export interface ContrabandSection {
 export const CONTRABAND: ContrabandSection[] = (
   contrabandJson as { sections: ContrabandSection[] }
 ).sections;
+
+/* ---------------- ограбление домов (снимок Fletcher Wiki) ---------------- */
+
+/** Редкость лута ограбления (ключи — как в снимке). */
+export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
+
+/** Предмет из ограбления домов: фикс-цена скупки (НПС) и вес. */
+export interface RobberyItem {
+  id: number;
+  name: string;
+  rarity: Rarity;
+  /** Базовая цена скупки ($), «Стандарт». */
+  sellPrice: number;
+  /** Вес, кг (ограничение переноски). */
+  weight: number;
+}
+
+export const ROBBERY: RobberyItem[] = robberyJson as RobberyItem[];
