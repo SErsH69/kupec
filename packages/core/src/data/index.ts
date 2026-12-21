@@ -13,6 +13,7 @@ import upgradesJson from './house-upgrades.json';
 import realtiesJson from './realties.json';
 import contrabandJson from './contraband.json';
 import robberyJson from './robbery.json';
+import businessesJson from './businesses.json';
 
 /** Рецепт мастерской. */
 export interface Recipe {
@@ -228,3 +229,37 @@ export interface RobberyItem {
 }
 
 export const ROBBERY: RobberyItem[] = robberyJson as RobberyItem[];
+
+/* ---------------- бизнесы / офисы / склады (снимок Fletcher Wiki) ---------------- */
+
+/** Группа: обычный бизнес либо офис/склад. */
+export type BusinessGroup = 'business' | 'property';
+
+/** Вид бизнеса/недвижимости: слаг, русское название, группа. */
+export interface BusinessKindDef {
+  slug: string;
+  label: string;
+  group: BusinessGroup;
+}
+
+/** Один объект: вид, номер, гос-цена, аренда/день, роялти (коины), склад (кг). */
+export interface BusinessItem {
+  kind: string;
+  number: number;
+  /** Гос-цена ($). */
+  gos: number;
+  /** Аренда за день ($); 0 — нет. */
+  rent?: number;
+  /** Роялти в коинах; 0 — нет. */
+  royalty?: number;
+  /** Вместимость склада, кг; 0 — нет. */
+  weight?: number;
+}
+
+export const BUSINESS_KINDS: BusinessKindDef[] = (
+  businessesJson as { kinds: BusinessKindDef[] }
+).kinds;
+
+export const BUSINESSES: BusinessItem[] = (
+  businessesJson as { items: BusinessItem[] }
+).items;
