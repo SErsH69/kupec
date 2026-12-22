@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { computeFlip, money } from '@kupec/core';
 import { useMarket } from '../lib/market';
 import { MarketScreen } from '../components/MarketScreen';
+import { ItemIcon } from '../components/ItemIcon';
 import { theme } from '../lib/theme';
 
 export default function Flip() {
@@ -16,7 +17,8 @@ export default function Flip() {
       emptyHint="Загрузи рынок — покажу лоты для перекупа."
       renderRow={(r) => (
         <>
-          <View style={{ flex: 1 }}>
+          <ItemIcon name={r.name} path={r._path} size={20} />
+          <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.name} numberOfLines={1}>
               {r.name}
             </Text>

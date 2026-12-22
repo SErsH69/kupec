@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { money, sellAdvice, targetHit, type MarketRow, type TargetType } from '@kupec/core';
 import { rowKey, useMarket } from '../lib/market';
+import { ItemIcon } from '../components/ItemIcon';
 import { theme } from '../lib/theme';
 
 export default function Fav() {
@@ -55,6 +56,7 @@ function FavCard({ row }: { row: MarketRow }) {
             <Pressable onPress={() => toggleFav(key)} hitSlop={8}>
               <Text style={{ color: theme.amber, fontSize: 16 }}>★</Text>
             </Pressable>
+            <ItemIcon name={row.name} path={row._path} size={18} />
             <Text style={styles.name} numberOfLines={1}>
               {row.name}
             </Text>

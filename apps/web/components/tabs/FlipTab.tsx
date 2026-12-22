@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { computeFlip, groupInt, money, planBudget, type FlipRow } from '@kupec/core';
 import { useStore } from '../../lib/store';
 import { Badge, Card, DataTable, StatCard, type Column } from '../ui';
+import { ItemIcon } from '../ItemIcon';
 import { PATH_LABEL } from '../../lib/labels';
 
 const columns: Column<FlipRow>[] = [
@@ -13,6 +14,7 @@ const columns: Column<FlipRow>[] = [
     sortVal: (r) => r.name,
     render: (r) => (
       <span className="flex items-center gap-2">
+        <ItemIcon name={r.name} path={r._path} size={18} />
         <span className="truncate">{r.name}</span>
         <Badge>{PATH_LABEL[r._path ?? ''] ?? r._path}</Badge>
       </span>

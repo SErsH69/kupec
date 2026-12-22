@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { computeFlip, computeRecipes, money, nf } from '@kupec/core';
 import { rowKey, useMarket } from '../lib/market';
 import { MarketScreen } from '../components/MarketScreen';
+import { ItemIcon } from '../components/ItemIcon';
 import { theme } from '../lib/theme';
 
 const BUDGETS = [
@@ -117,7 +118,8 @@ export default function Overview() {
                 {fav ? '★' : '☆'}
               </Text>
             </Pressable>
-            <Text style={styles.name} numberOfLines={1}>
+            <ItemIcon name={item.name} path={item._path} size={18} />
+            <Text style={[styles.name, { marginLeft: 6 }]} numberOfLines={1}>
               {item.name}
             </Text>
             <View style={{ alignItems: 'flex-end' }}>
@@ -156,9 +158,12 @@ function ActionCard({
         </Text>
         <Text style={styles.open}>Открыть →</Text>
       </View>
-      <Text style={styles.cardItem} numberOfLines={1}>
-        {item}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <ItemIcon name={item} size={18} />
+        <Text style={[styles.cardItem, { flex: 1 }]} numberOfLines={1}>
+          {item}
+        </Text>
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
         <Text style={styles.cardProfit}>{profit}</Text>
         <Text style={styles.sub}>{sub}</Text>

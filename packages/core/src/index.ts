@@ -19,6 +19,7 @@ export * from './gov';
 export * from './contraband';
 export * from './robbery';
 export * from './businesses';
+export * from './icons';
 export * from './goals';
 export * from './upgrades';
 export * from './alerts';

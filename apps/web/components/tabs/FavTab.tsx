@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { money, sellAdvice, targetHit, trendFor, trendMap, type MarketRow, type TargetType } from '@kupec/core';
 import { rowKey, useStore } from '../../lib/store';
 import { Badge, Card } from '../ui';
+import { ItemIcon } from '../ItemIcon';
 import { PriceHistory } from '../PriceHistory';
 import { PATH_LABEL } from '../../lib/labels';
 
@@ -64,6 +65,7 @@ function FavCard({ row, trend }: { row: MarketRow; trend: number | null }) {
             <button onClick={() => toggleFav(key)} title="Убрать из избранного" className="text-amber">
               ★
             </button>
+            <ItemIcon name={row.name} path={row._path} size={18} />
             <span className="truncate font-medium">{row.name}</span>
             <Badge>{PATH_LABEL[row._path ?? ''] ?? row._path}</Badge>
           </div>

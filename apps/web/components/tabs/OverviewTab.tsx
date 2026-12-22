@@ -9,11 +9,22 @@ import {
   money,
   nf,
   sellAdvice,
+  type ItemCategory,
   type MarketRow,
 } from '@kupec/core';
 import { rowKey, useStore } from '../../lib/store';
 import { Badge, Card, DataTable, FavStar, type Column } from '../ui';
+import { ItemIcon } from '../ItemIcon';
 import { PATH_LABEL } from '../../lib/labels';
+
+/** Категория фарма → категория иконки. */
+const FARM_CAT: Record<string, ItemCategory> = {
+  Руда: 'ore',
+  Дерево: 'wood',
+  'Мясо/охота': 'meat',
+  Рыба: 'fish',
+  Урожай: 'crop',
+};
 
 /** Перейти на другую вкладку (слушает AppShell). */
 function goTab(key: string) {
@@ -36,6 +47,7 @@ export const marketColumns: Column<MarketRow>[] = [
     sortVal: (r) => r.name,
     render: (r) => (
       <span className="flex items-center gap-2">
+        <ItemIcon name={r.name} path={r._path} size={18} />
         <span className="truncate">{r.name}</span>
         <Badge>{PATH_LABEL[r._path ?? ''] ?? r._path}</Badge>
       </span>
@@ -211,6 +223,7 @@ export function OverviewTab() {
                 icon="🍳"
                 title="Кухня"
                 item={dish.name}
+                itemCat="food"
                 profit={money(dish.perHour)}
                 sub="профит в час"
                 lines={[
@@ -226,6 +239,7 @@ export function OverviewTab() {
                 icon="🌾"
                 title="Фарм"
                 item={farm.name}
+                itemCat={FARM_CAT[farm.farmCat]}
                 profit={money(farm.avg)}
                 sub="цена продажи"
                 lines={[
@@ -265,6 +279,7 @@ function ActionCard({
   icon,
   title,
   item,
+  itemCat,
   profit,
   sub,
   lines,
@@ -273,6 +288,7 @@ function ActionCard({
   icon: string;
   title: string;
   item: string;
+  itemCat?: ItemCategory;
   profit: string;
   sub: string;
   lines: ReactNode[];
@@ -284,8 +300,9 @@ function ActionCard({
         <span>{icon}</span>
         <span className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</span>
       </div>
-      <div className="mt-1 truncate text-base font-bold" title={item}>
-        {item}
+      <div className="mt-1 flex items-center gap-1.5 text-base font-bold" title={item}>
+        <ItemIcon name={item} category={itemCat} size={18} />
+        <span className="truncate">{item}</span>
       </div>
       <div className="mt-1 flex items-baseline gap-1.5">
         <span className="text-xl font-black text-green">{profit}</span>
